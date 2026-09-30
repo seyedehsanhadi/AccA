@@ -57,7 +57,8 @@ class ChargeCaptureViewModel(app: Application) : AndroidViewModel(app) {
         } catch (_: Exception) {}
         job = viewModelScope.launch(Dispatchers.IO) {
           try {
-            val bat = "/sys/class/power_supply/battery"
+            // Huawei/Honor name the supply "Battery"; the lowercase path read nothing there.
+            val bat = "/sys/class/power_supply/[Bb]attery"
             val usb = "/sys/class/power_supply/usb"
             val acca = "/dev/.vr25/acc/acca"
             if (!Shell.rootAccess()) { _state.postValue(State("root: NOT GRANTED — cannot capture", false, 0, seconds)); return@launch }

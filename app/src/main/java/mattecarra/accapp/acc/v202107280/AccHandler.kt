@@ -269,7 +269,7 @@ open class AccHandler(override val version: Int) : AccInterface {
         // generic power_supply node directly. Crash-safe: any failure (no root yet,
         // node missing on this device/kernel, empty value) yields null -> Unknown.
         val kernelHealth: String? = try {
-            Shell.su("cat /sys/class/power_supply/battery/health").exec().let {
+            Shell.su("cat /sys/class/power_supply/[Bb]attery/health 2>/dev/null | head -1").exec().let {
                 if (it.isSuccess) it.out.firstOrNull()?.trim()?.ifBlank { null } else null
             }
         } catch (e: Exception) { null }
@@ -455,8 +455,8 @@ open class AccHandler(override val version: Int) : AccInterface {
         for (attempt in 1..30) {
             Thread.sleep(500)
             val out = Shell.su(
-                "echo LVL=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null); " +
-                "echo ST=$(cat /sys/class/power_supply/battery/status 2>/dev/null); " +
+                "echo LVL=$(cat /sys/class/power_supply/[Bb]attery/capacity 2>/dev/null | head -1); " +
+                "echo ST=$(cat /sys/class/power_supply/[Bb]attery/status 2>/dev/null | head -1); " +
                 "echo RUN=$(ps -A -o ARGS 2>/dev/null | grep -c \'[a]ccd.*acc-f-config\'); " +
                 "grep -m1 \'^capacity=\' /dev/.vr25/acc/.acc-f-config 2>/dev/null"
             ).exec().out

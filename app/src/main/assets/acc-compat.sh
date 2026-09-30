@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.3
+V=7.3.4
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -167,7 +167,12 @@ friendly(){ case "$1" in
     *) printf '%s' "$1";; esac; }
 warn(){ WARN="$WARN
   - $*"; log "  ! $*"; }
-HAVE_TO=0; command -v timeout >/dev/null 2>&1 && HAVE_TO=1
+# Busybox before 1.30 wants `timeout -t SECS`. There `timeout 5 cat node` runs a program named 5, so every
+# read came back empty and every write failed: SuperSU SM-G935V scans found no switch and never saw an unplug.
+HAVE_TO=0
+if timeout 1 true >/dev/null 2>&1; then HAVE_TO=1
+elif timeout -t 1 true >/dev/null 2>&1; then HAVE_TO=1; timeout(){ _tos=$1; shift; command timeout -t "$_tos" "$@"; }
+fi
 command -v awk >/dev/null 2>&1 || printf '%s\n' "! awk not found on this device -- the observe/diff discovery layers (S2/6c/6d) will find nothing; known-switch layers still run." >&2
 acc_to(){ if [ "$HAVE_TO" = 1 ]; then timeout 15 "$@"; else "$@"; fi; }
 rd(){ if [ "$HAVE_TO" = 1 ]; then timeout "$TO" cat "$1" 2>/dev/null; else cat "$1" 2>/dev/null; fi; }
