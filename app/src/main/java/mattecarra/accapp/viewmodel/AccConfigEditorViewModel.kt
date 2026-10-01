@@ -138,7 +138,7 @@ class AccConfigEditorViewModel(application: Application, private val _profile: A
             if (configCoolDownLiveData.value != value) {
                 addToHistory(profile)
                 configCoolDownLiveData.value = value
-                value?.atPercent?.let { if (it in 0..100) coolDownPercentPicked = it }
+                value?.atPercent?.let { if (it in 0..AccConfig.ConfigCoolDown.OFF_PERCENT) coolDownPercentPicked = it }
                 unsavedChanges = true
             }
         }

@@ -41,13 +41,11 @@ class CoolDownOffSentinelTest {
         assertTrue(c.charge == 50 && c.pause == 10)
     }
 
-    // THE REGRESSION: seeding the editor with the sentinel meant flipping the section switch
-    // ON rebuilt ConfigCoolDown(101, ...), so ACC kept cool-down OFF and the row stayed hidden
-    // right after the user enabled it. Enabling must always yield a real percentage.
     @Test
-    fun enablingNeverCarriesTheOffSentinel() {
-        assertEquals(60, AccConfig.ConfigCoolDown(101, 50, 10).editorPercent())
-        assertFalse(AccConfig.ConfigCoolDown(AccConfig.ConfigCoolDown(101, 50, 10).editorPercent(), 50, 10).isCapacityTriggerOff)
+    fun offSurvivesTheEditorSoSavingDoesNotArmTheCapacityTrigger() {
+        assertEquals(101, AccConfig.ConfigCoolDown(101, 45, 15).editorPercent())
+        assertTrue(AccConfig.ConfigCoolDown(AccConfig.ConfigCoolDown(101, 45, 15).editorPercent(), 45, 15).isCapacityTriggerOff)
+        assertEquals(60, AccConfig.ConfigCoolDown(150, 45, 15).editorPercent())
     }
 
     // A real percentage must survive the editor untouched, including the 100 edge.

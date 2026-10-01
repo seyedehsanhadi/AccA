@@ -269,9 +269,7 @@ class DashboardConfigFragment() : ScopedFragment(), SharedPreferences.OnSharedPr
 
         binding.itemProfileTemperatureTv.text = accConfig.configTemperature.toString(mContext)
 
-        // Cool-down off (cooldown_capacity=101) is the same to the user as not configured:
-        // hide the row. Showing "Start at: off" advertises a feature that is not running.
-        val coolDown = accConfig.configCoolDown?.takeIf { !it.isCapacityTriggerOff }
+        val coolDown = accConfig.configCoolDown
         binding.itemProfileCooldownLl.isVisible = coolDown != null
         binding.itemProfileCooldownTv.text = coolDown?.toString(mContext) ?: "-"
 

@@ -323,6 +323,8 @@
     <string name="template_capacity_profile_mv">Shutdown: %1$d mV - Resume: %2$d mV - Stop: %3$d mV</string>
     <string name="template_temperature_profile">Cool: %1$d&#176;C - Max: %2$d&#176;C - Resume: %3$d&#176;C</string>
     <string name="template_cool_down_profile">Start at: %1$d%% - Charge for %2$ds - Pause for %3$ds</string>
+    <string name="template_cool_down_profile_temp_only">By temperature only - Charge for %1$ds - Pause for %2$ds</string>
+    <string name="cool_down_capacity_off">Off</string>
     <!-- ACC uses cooldown_capacity=101 to mean "never start cooling down by capacity" (a
          percentage cannot exceed 100). Printing the sentinel as "Start at: 101%" read like a
          setting rather than an off state. The charge/pause ratio still applies via temperature. -->

@@ -99,9 +99,7 @@ class ProfileListAdapter internal constructor(context: Context, activeProfileId:
         holder.content.itemProfileTemperatureLl.isVisible = profile.pEnables.eTemperature
         holder.content.itemProfileTemperatureTv.text = profile.accConfig.configTemperature.toString(mContext)
 
-        // Off (cooldown_capacity=101) reads as "not configured" to the user, so the row goes
-        // away entirely rather than printing a disabled setting.
-        val coolDown = profile.accConfig.configCoolDown?.takeIf { !it.isCapacityTriggerOff }
+        val coolDown = profile.accConfig.configCoolDown
         holder.content.itemProfileCooldownLl.isVisible = profile.pEnables.eCoolDown && coolDown != null
         holder.content.itemProfileCooldownTv.text = coolDown?.toString(mContext) ?: "-"
 
