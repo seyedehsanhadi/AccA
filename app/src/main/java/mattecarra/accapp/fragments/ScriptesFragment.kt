@@ -320,6 +320,19 @@ class ScriptesFragment : ScopedFragment(), OnScriptClickListener
                    "ACCBIN=/dev/.vr25/acc/acc; [ -e \"\$ACCBIN\" ] || ACCBIN=/dev/.vr25/acc/acca\n" +
                    rewritten
 
+        val chk = java.io.File(mContext.cacheDir, "acca_check.sh")
+        val syntaxErr = try {
+            chk.writeText(body)
+            Shell.su("sh -n ${chk.absolutePath} 2>&1").exec().takeIf { !it.isSuccess }
+        } finally {
+            try { chk.delete() } catch (_: Exception) {}
+        }
+        if (syntaxErr != null) {
+            return@withContext script.copy(
+                scOutput = mContext.getString(R.string.script_syntax_error) + "\n" + syntaxErr.out.joinToString("\n"),
+                scExitCode = 2)
+        }
+
         val sr = if (isTest) {
             val tmp = java.io.File(mContext.cacheDir, "acca_run.sh")
             try {
