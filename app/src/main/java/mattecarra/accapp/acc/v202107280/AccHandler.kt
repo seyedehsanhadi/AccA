@@ -128,7 +128,11 @@ open class AccHandler(override val version: Int) : AccInterface {
      */
     @Throws(IOException::class)
     private fun readOrThrow(cmd: String, what: String): String {
-        val res = Shell.su(cmd).exec()
+        var res = Shell.su(cmd).exec()
+        if (res.code == 127) {
+            Shell.su("[ -e /dev/.vr25/acc/acca ] || { [ -f /data/adb/vr25/acc/service.sh ] && sh /data/adb/vr25/acc/service.sh; }; i=0; while [ ! -e /dev/.vr25/acc/acca ] && [ \$i -lt 10 ]; do sleep 1; i=\$((i+1)); done").exec()
+            res = Shell.su(cmd).exec()
+        }
         val out = res.out.joinToString(separator = "\n")
         if (!out.contains("pause_capacity="))
             throw IOException("could not read the ACC " + what + " (exit " + res.code + ", " + out.length + " bytes)")
