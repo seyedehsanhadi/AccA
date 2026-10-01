@@ -131,14 +131,15 @@ class AccConfigEditorViewModel(application: Application, private val _profile: A
         }
 
     private val configCoolDownLiveData = MutableLiveData(_profile.accConfig.configCoolDown)
-    private var coolDownPercentPicked: Int = _profile.accConfig.coolDownPercent()
+    var coolDownPercentPicked: Int = _profile.accConfig.coolDownPercent()
+        private set
     var coolDown: AccConfig.ConfigCoolDown?
         get() = configCoolDownLiveData.value
         set(value) {
             if (configCoolDownLiveData.value != value) {
                 addToHistory(profile)
                 configCoolDownLiveData.value = value
-                value?.atPercent?.let { if (it in 0..AccConfig.ConfigCoolDown.OFF_PERCENT) coolDownPercentPicked = it }
+                value?.atPercent?.let { coolDownPercentPicked = it }
                 unsavedChanges = true
             }
         }

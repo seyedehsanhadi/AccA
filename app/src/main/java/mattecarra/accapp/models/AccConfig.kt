@@ -167,7 +167,8 @@ import java.io.Serializable
     {
         /** ACC writes cooldown_capacity=101 to mean "never start cooling down by capacity".
          *  A percentage cannot exceed 100, so anything above it is the off sentinel. */
-        val isCapacityTriggerOff: Boolean get() = atPercent > 100
+        val isCapacityTriggerOff: Boolean get() = atPercent in 101..3000
+        val isVoltage: Boolean get() = atPercent in 3001..5000
 
         fun editorPercent(): Int = atPercent.takeIf { it in 0..OFF_PERCENT } ?: DEFAULT_PERCENT
 
@@ -175,6 +176,7 @@ import java.io.Serializable
         fun toString(context: Context): String
         {
             return if (isCapacityTriggerOff) context.getString(R.string.template_cool_down_profile_temp_only, charge, pause)
+            else if (isVoltage) context.getString(R.string.template_cool_down_profile_mv, atPercent, charge, pause)
             else context.getString(R.string.template_cool_down_profile, atPercent, charge, pause)
         }
     }

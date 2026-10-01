@@ -55,4 +55,11 @@ class CoolDownOffSentinelTest {
         assertEquals(100, AccConfig.ConfigCoolDown(100, 50, 10).editorPercent())
         assertEquals(0, AccConfig.ConfigCoolDown(0, 50, 10).editorPercent())
     }
+    @Test
+    fun voltageCooldownIsNeitherOffNorAPercent() {
+        val c = AccConfig.ConfigCoolDown(4100, 45, 15)
+        assertTrue(c.isVoltage)
+        assertFalse(c.isCapacityTriggerOff)
+        assertFalse(AccConfig.ConfigCoolDown(101, 45, 15).isVoltage)
+    }
 }

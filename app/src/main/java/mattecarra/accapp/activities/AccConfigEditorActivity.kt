@@ -60,6 +60,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
     // "Recommended charging switch" card and to flag a drain-class switch in the capacity
     // picker (B18). Null until detect() returns; only Verified/NeedsTest are kept.
     private var verifiedSwitch: VerifiedSwitch? = null
+    private var capacityBeforeOff: AccConfig.ConfigCapacity? = null
 
     /**
      * Validates an [AccConfig] against the daemon's write-config.sh constraints. Returns null
@@ -77,7 +78,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
         if (max !in 20..60) return getString(R.string.err_max_temp_range)
         if (max - cd < 3)   return getString(R.string.err_cooldown_gap)
         if (res >= max)     return getString(R.string.err_resume_lt_max)
-        if (max - res > 10) return getString(R.string.err_resume_window)
+        if (res < 15)       return getString(R.string.err_resume_window)
         if (cd < res)       return getString(R.string.err_temp_order)
         // shutdown_temp: match ACC's write-config.sh rule exactly -- the cutoff is in [40 .. 70]
         // and is independent of max_temp. It may sit below the pause temperature; the daemon has
@@ -311,7 +312,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
             } else {
                 content.shutdownCapacityPicker.setFormatter { v -> if (v == 0) getString(R.string.disabled) else v.toString() }
                 content.shutdownCapacityPicker.minValue = 0
-                content.shutdownCapacityPicker.maxValue = 20
+                content.shutdownCapacityPicker.maxValue = maxOf(0, it.resume - 1)
                 content.shutdownCapacityPicker.value = it.shutdown
 
                 // B18: resume floor is shutdown+1 so resume can never equal shutdown (resuming at
@@ -335,7 +336,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
 
         viewModel.observeTemperature(this, Observer
         {
-            content.temperatureCooldownPicker.minValue = 20
+            content.temperatureCooldownPicker.minValue = 15
             content.temperatureCooldownPicker.maxValue = 60
             content.temperatureCooldownPicker.value = it.coolDownTemperature
 
@@ -343,7 +344,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
             content.temperatureMaxPicker.maxValue = 60
             content.temperatureMaxPicker.value = it.maxTemperature
 
-            content.temperatureMaxPauseSecondsPicker.minValue = 20
+            content.temperatureMaxPauseSecondsPicker.minValue = 15
             content.temperatureMaxPauseSecondsPicker.maxValue = 60
             content.temperatureMaxPauseSecondsPicker.value = it.pause
 
@@ -360,14 +361,15 @@ class AccConfigEditorActivity : ScopedAppActivity(),
                 if (it == AccConfig.ConfigCoolDown.OFF_PERCENT) getString(R.string.cool_down_capacity_off) else "$it"
             }
             content.cooldownPercentagePicker.value =
-                it?.editorPercent() ?: AccConfig.ConfigCoolDown.DEFAULT_PERCENT
+                AccConfig.ConfigCoolDown(it?.atPercent ?: viewModel.coolDownPercentPicked).editorPercent()
+            if (it?.isVoltage == true) content.cooldownPercentagePicker.isEnabled = false
 
             content.cooldownChargeRatioPicker.minValue = 1
-            content.cooldownChargeRatioPicker.maxValue = 120 //no reason behind this value
+            content.cooldownChargeRatioPicker.maxValue = 600
             content.cooldownChargeRatioPicker.value = it?.charge ?: 50
 
             content.cooldownPauseRatioPicker.minValue = 1
-            content.cooldownPauseRatioPicker.maxValue = 120 //no reason behind this value
+            content.cooldownPauseRatioPicker.maxValue = 600
             content.cooldownPauseRatioPicker.value = it?.pause ?: 10
         })
 
@@ -1037,10 +1039,13 @@ class AccConfigEditorActivity : ScopedAppActivity(),
                 // and on restores a usable value if the config is currently carrying the disabled
                 // sentinel. The user's numbers survive because the pickers hold them.
                 val cap = viewModel.capacity.copy()
-                if (!p1) cap.disable()
-                else if (!cap.isEnabled) {
-                    cap.pause = content.pauseCapacityPicker.value
-                    cap.resume = content.resumeCapacityPicker.value
+                if (!p1) {
+                    if (cap.isEnabled) capacityBeforeOff = cap.copy()
+                    cap.disable()
+                } else if (!cap.isEnabled) {
+                    val prev = capacityBeforeOff
+                    cap.pause = prev?.pause ?: 75
+                    cap.resume = prev?.resume ?: 70
                 }
                 viewModel.capacity = cap
             }
@@ -1087,7 +1092,8 @@ class AccConfigEditorActivity : ScopedAppActivity(),
                 // own settings, or 60/50/10 when it has none.
                 viewModel.coolDown =
                     if (p1) AccConfig.ConfigCoolDown(
-                        content.cooldownPercentagePicker.value,
+                        viewModel.coolDownPercentPicked.takeIf { it > AccConfig.ConfigCoolDown.OFF_PERCENT }
+                            ?: content.cooldownPercentagePicker.value,
                         content.cooldownChargeRatioPicker.value,
                         content.cooldownPauseRatioPicker.value)
                     else null
@@ -1166,7 +1172,8 @@ class AccConfigEditorActivity : ScopedAppActivity(),
             content.cooldownPercentagePicker, content.cooldownChargeRatioPicker,
             content.cooldownPauseRatioPicker -> viewModel.coolDown =
                 AccConfig.ConfigCoolDown(
-                    content.cooldownPercentagePicker.value,
+                    viewModel.coolDown?.atPercent?.takeIf { it > AccConfig.ConfigCoolDown.OFF_PERCENT }
+                        ?: content.cooldownPercentagePicker.value,
                     content.cooldownChargeRatioPicker.value,
                     content.cooldownPauseRatioPicker.value)
 
