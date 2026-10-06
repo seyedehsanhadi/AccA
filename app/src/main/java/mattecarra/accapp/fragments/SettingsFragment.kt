@@ -102,6 +102,9 @@ class SettingsFragment : PreferenceFragmentCompat(), CoroutineScope {
         //
         // Read the live value out of ACC's own config, make the preference agree with it, and put
         // it in the summary. ACC is the authority here; the preference is a mirror.
+        bindAccToggle("acc_vfloat", "--vfloat", R.string.vfloat_pref_summary)
+        bindAccToggle("acc_fcguard", "--fcguard", R.string.fcguard_pref_summary)
+
         findPreference<ListPreference>("ui_refresh")?.let { pref ->
             val live = Shell.su("sed -n 's/^uiRefresh=//p' /data/adb/vr25/acc-data/config.txt")
                 .exec().out.firstOrNull()?.trim()
@@ -377,6 +380,27 @@ class SettingsFragment : PreferenceFragmentCompat(), CoroutineScope {
                 }
             }
             true
+        }
+    }
+
+    private fun bindAccToggle(key: String, opt: String, about: Int) {
+        val pref = findPreference<CheckBoxPreference>(key) ?: return
+        fun refresh() {
+            val state = Shell.su("/dev/.vr25/acc/acca $opt").exec().out.firstOrNull()?.trim().orEmpty()
+            if (state.isNotEmpty()) pref.isChecked = state.startsWith("on")
+            pref.summary = getString(about) +
+                if (state.isNotEmpty()) "\n" + getString(R.string.vfloat_pref_state, state) else ""
+        }
+        refresh()
+        pref.setOnPreferenceChangeListener { _, newValue ->
+            val ok = Shell.su("/dev/.vr25/acc/acca $opt ${if (newValue as Boolean) "on" else "off"}").exec().isSuccess
+            if (ok) {
+                pref.isChecked = newValue
+                refresh()
+            } else {
+                Toast.makeText(context, R.string.ui_refresh_failed, Toast.LENGTH_LONG).show()
+            }
+            false
         }
     }
 

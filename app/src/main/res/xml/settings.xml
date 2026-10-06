@@ -184,6 +184,22 @@
 
         <CheckBoxPreference
             android:defaultValue="true"
+            android:key="acc_vfloat"
+            android:persistent="false"
+            android:summary="@string/vfloat_pref_summary"
+            android:title="@string/vfloat_pref_title"
+            app:iconSpaceReserved="false" />
+
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="acc_fcguard"
+            android:persistent="false"
+            android:summary="@string/fcguard_pref_summary"
+            android:title="@string/fcguard_pref_title"
+            app:iconSpaceReserved="false" />
+
+        <CheckBoxPreference
+            android:defaultValue="true"
             android:key="cueCurrMax"
             android:summary="@string/cue_AccCurrentMax_pref_summary"
             android:title="@string/cue_AccCurrentMax_pref_title"

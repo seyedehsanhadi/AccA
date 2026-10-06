@@ -804,6 +804,11 @@ They can be written again. Anything that crashed your phone before can crash it 
     <string name="ui_refresh_pref_summary">How often the daemon republishes the data this app shows. Longer means less battery used by ACC. Charging is never affected, and a level or status change always shows within seconds.</string>
     <string name="ui_refresh_pref_summary_fmt">%1$s</string>
     <string name="ui_refresh_failed">Could not apply. Is the ACC daemon running?</string>
+    <string name="vfloat_pref_title">Voltage float hold</string>
+    <string name="vfloat_pref_summary">If the battery drains while plugged in at your limit, hold it at its resting voltage so the charger powers the phone. Only engages where the normal hold drains.</string>
+    <string name="vfloat_pref_state">ACC: %1$s</string>
+    <string name="fcguard_pref_title">Fast-charge guard</string>
+    <string name="fcguard_pref_summary">During VOOC/SuperVOOC/HyperCharge-style fast charging, cooldown does not pause charging, because that drops the fast charge until you replug.</string>
     <!-- No percentages. The old labels promised "about a third less CPU" at 60s and "about half"
          at 120s, from a profile taken before the daemon's other idle costs came down. Re-measured
          with the phone held awake so every arm is comparable, and a repeated control arm to show

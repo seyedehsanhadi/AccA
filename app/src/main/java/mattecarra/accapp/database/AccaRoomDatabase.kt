@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mattecarra.accapp.models.*
 
-@Database(entities = [AccaProfile::class, ScheduleProfile::class, AccaScript::class], version = 24)
+@Database(entities = [AccaProfile::class, ScheduleProfile::class, AccaScript::class], version = 25)
 @TypeConverters(ConfigConverter::class)
 abstract class AccaRoomDatabase : RoomDatabase()
 {
@@ -342,6 +342,26 @@ abstract class AccaRoomDatabase : RoomDatabase()
             }
         }
 
+        private val MIGRATION_24_25: Migration = object : Migration(24, 25)
+        {
+            override fun migrate(database: SupportSQLiteDatabase)
+            {
+                val seed = { name: String, desc: String, body: String ->
+                    database.execSQL(
+                        "INSERT INTO scripts_table (scName, scDescription, scBody, scOutput, scExitCode, scOrder) " +
+                        "VALUES (?, ?, ?, '', 0, (SELECT COALESCE(MIN(scOrder),0)-1 FROM scripts_table));",
+                        arrayOf<Any>(name, desc, body)
+                    )
+                }
+                seed("Voltage float: status",
+                     "Shows whether ACC holds the battery at its resting voltage when the normal hold drains while plugged in, whether it is active now, and why it is off on this phone. Change it with: acca --vfloat on|off|reset",
+                     "acca --vfloat")
+                seed("Fast-charge guard: status",
+                     "Shows whether cooldown skips pausing charging during VOOC/SuperVOOC/HyperCharge-style fast charging. Change it with: acca --fcguard on|off",
+                     "acca --fcguard")
+            }
+        }
+
         fun getDatabase(context: Context): AccaRoomDatabase
         {
             val tempInstance = INSTANCE
@@ -351,7 +371,7 @@ abstract class AccaRoomDatabase : RoomDatabase()
                 // Create database instance here
                 INSTANCE =
                     Room.databaseBuilder(context.applicationContext, AccaRoomDatabase::class.java, DATABASE_NAME)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
                         // If a migration ever throws, or the on-disk DB is a newer/corrupt
                         // version, REBUILD the DB instead of crashing on every launch -- that
                         // crash is what forced a manual uninstall/reinstall ("blank page until
@@ -440,24 +460,30 @@ abstract class AccaRoomDatabase : RoomDatabase()
                 AccaScript(0, "Charger re-kick: status",
                     "Shows whether ACC re-runs charger detection when charging looks stalled. Turn it off if it disturbs fast charging.",
                     "acca -sk", "", 0, 5),
+                AccaScript(0, "Fast-charge guard: status",
+                    "Shows whether cooldown skips pausing charging during VOOC/SuperVOOC/HyperCharge-style fast charging. Change it with: acca --fcguard on|off",
+                    "acca --fcguard", "", 0, 6),
+                AccaScript(0, "Voltage float: status",
+                    "Shows whether ACC holds the battery at its resting voltage when the normal hold drains while plugged in, whether it is active now, and why it is off on this phone. Change it with: acca --vfloat on|off|reset",
+                    "acca --vfloat", "", 0, 7),
                 AccaScript(0, "Battery Info",
                     "Level, voltage, current, temperature and charging status as the kernel reports them.",
-                    "acca -i", "", 0, 6),
+                    "acca -i", "", 0, 8),
                 AccaScript(0, "Print current config",
                     "Every setting ACC is currently holding, in the form it stores them.",
-                    "acca -s", "", 0, 7),
+                    "acca -s", "", 0, 9),
                 AccaScript(0, "Enable charging",
                     "Release any hold and let the battery charge again.",
-                    "acca -e", "", 0, 8),
+                    "acca -e", "", 0, 10),
                 AccaScript(0, "Disable charging",
                     "Stop charging now. Charging stays off until you enable it again or the daemon resumes control.",
-                    "acca -d", "", 0, 9),
+                    "acca -d", "", 0, 11),
                 AccaScript(0, "Idle above limit: ON (default)",
                     "allow_idle_above_pcap=true: battery may rest (idle/bypass) above your charge limit. ACC default.",
-                    "acca -s allow_idle_above_pcap=true", "", 0, 10),
+                    "acca -s allow_idle_above_pcap=true", "", 0, 12),
                 AccaScript(0, "Idle above limit: OFF",
                     "allow_idle_above_pcap=false: never sit above the limit; cycle down to the resume level. Best for forever-plugged 40-60% setups.",
-                    "acca -s allow_idle_above_pcap=false", "", 0, 11)
+                    "acca -s allow_idle_above_pcap=false", "", 0, 13)
             )
             for (s in seeded) db.scriptsDao().insert(s)
         }
