@@ -812,10 +812,10 @@ They can be written again. Anything that crashed your phone before can crash it 
          describe both phones, and the old one was wrong on both. Say the direction, not a figure. -->
     <string-array name="ui_refresh_entries">
         <item>15s - most live, costs the most</item>
-        <item>30s - previous default</item>
-        <item>60s - recommended</item>
+        <item>30s</item>
+        <item>60s - previous default</item>
         <item>120s - a little cheaper</item>
-        <item>Off - cheapest; updates when something changes</item>
+        <item>Off - recommended; updates when something changes</item>
     </string-array>
     <string-array name="ui_refresh_values">
         <item>15</item>

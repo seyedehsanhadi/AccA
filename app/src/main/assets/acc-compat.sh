@@ -631,7 +631,7 @@ reco_pick(){
 _lblof(){ printf '%s' "$1" | cut -d'|' -f1; }
 _clsof(){ printf '%s' "$1" | cut -d'|' -f2; }
 # Finalist checks
-fstress_verdict(){ _fov="${1:-0}"; _fn="${2:-0}"; _fcapd="${3:-0}"; _fcls="${4:-}"; _fchg="${5:-0}"
+fstress_verdict(){ _fov="${1:-0}"; _fn="${2:-0}"; _fcapd="${3:-0}"; _fcls="${4:-}"; _fchg="${5:-0}"; _fho="${6:-}"
   case "$_fov" in ''|*[!0-9]*) _fov=0;; esac
   case "$_fn" in ''|*[!0-9]*) _fn=0;; esac
   case "$_fcapd" in ''|*[!0-9-]*) _fcapd=0;; esac
@@ -639,7 +639,7 @@ fstress_verdict(){ _fov="${1:-0}"; _fn="${2:-0}"; _fcapd="${3:-0}"; _fcls="${4:-
   [ "$_fcls" = native-level ] && { printf CLEAN; return; }
   { [ "$_fchg" -ge 3 ] 2>/dev/null && [ "$(( _fchg * 3 ))" -ge "$_fn" ] 2>/dev/null; } && { printf LEAK; return; }
   [ "$_fcapd" -gt 0 ] 2>/dev/null && { printf LEAK; return; }
-  { [ "$_fov" -ge 3 ] 2>/dev/null && [ "$(( _fov * 3 ))" -ge "$_fn" ] 2>/dev/null; } && { printf REARM; return; }
+  { [ "$_fov" -ge 3 ] 2>/dev/null && [ "$(( _fov * 3 ))" -ge "$_fn" ] 2>/dev/null; } && [ "$_fho" != held ] && { printf REARM; return; }
   printf CLEAN; }
 fstress_thermal(){ case "${1:-}" in ''|*[!0-9]*) return 1;; esac
   [ "$1" -ge 1 ] 2>/dev/null && [ "$1" -le 10 ] 2>/dev/null; }
@@ -730,7 +730,7 @@ native_stress(){
 }
 finalist_stress(){
   local _fs_lbl _fs_cfg _fs_cls _fs_group _fs_nodes _fs_node _fs_primary _fs_ev _fs_orig
-  local _fs_tmax _fs_v _fs_c0 _fs_c1 _fs_capd _fs_ov _fs_chg _fs_i _fs_changed
+  local _fs_tmax _fs_v _fs_c0 _fs_c1 _fs_capd _fs_ov _fs_chg _fs_i _fs_changed _fs_ho _fs_w
   local _fs_cycle _fs_cycles _fs_hold _fs_wait _fs_cycle_bad _fs_resume_bad
   _fs_lbl="$1"; _fs_cfg="$2"; _fs_cls="${3:-}"
   [ -n "$_fs_lbl" ] && [ -n "$_fs_cfg" ] && [ "${STRESS_FINALIST:-1}" = 1 ] \
@@ -801,7 +801,19 @@ finalist_stress(){
   done
   _fs_c1="$(san "$(read1 "$BATT/capacity")")"; _fs_capd=$(( _fs_c1 - _fs_c0 ))
   while IFS="	" read -r _fs_node _fs_ev _fs_orig; do [ -n "$_fs_orig" ] && wr "$_fs_node" "$_fs_orig"; done < "$_fs_nodes"
-  _fs_v="$(fstress_verdict "$_fs_ov" "$_fs_i" "$_fs_capd" "$_fs_cls" "$_fs_chg")"
+  _fs_ho=
+  if [ "$_fs_chg" = 0 ] && [ "$_fs_ov" -ge 3 ] 2>/dev/null && ! over; then
+    recover_online 8 >/dev/null 2>&1; sleep 2
+    while IFS="	" read -r _fs_node _fs_ev _fs_orig; do wr "$_fs_node" "$_fs_ev"; done < "$_fs_nodes"
+    _fs_ho=held; _fs_w=0
+    while [ "$_fs_w" -lt "${STRESS_HANDSOFF:-20}" ]; do
+      stop_check; sleep 2; _fs_w=$(( _fs_w + 2 ))
+      [ "$(chg_now)" = 1 ] && { _fs_ho=leaked; break; }
+    done
+    while IFS="	" read -r _fs_node _fs_ev _fs_orig; do [ -n "$_fs_orig" ] && wr "$_fs_node" "$_fs_orig"; done < "$_fs_nodes"
+    log "  $_fs_lbl: read-back never matched, so measured by current: written once, left alone ${_fs_w}s -> charging $([ "$_fs_ho" = held ] && echo 'stayed off' || echo 'came back')"
+  fi
+  _fs_v="$(fstress_verdict "$_fs_ov" "$_fs_i" "$_fs_capd" "$_fs_cls" "$_fs_chg" "$_fs_ho")"
   log "  $_fs_lbl: hammered ${_fs_i}x -> firmware overrode ${_fs_ov}/${_fs_i}, charging leaked ${_fs_chg}/${_fs_i}, capacity ${_fs_capd}% -> $_fs_v"
   _fs_cycle=0; _fs_cycle_bad=0; _fs_resume_bad=0; _fs_cycles="${STRESS_CYCLES:-2}"; _fs_hold="${STRESS_CYCLE_HOLD:-6}"
   while [ "$_fs_v" = CLEAN ] && [ "$_fs_cycle" -lt "$_fs_cycles" ]; do
@@ -2588,7 +2600,13 @@ for _s in usb main pc_port dc wireless wls ac; do
   [ -e "$PSY/$_s/online" ] && [ "$(read1 "$PSY/$_s/online" 2>/dev/null)" = 1 ] && _paths_on="$_paths_on $_s"
 done
 [ -n "$_paths_on" ] && log "  active charger path(s):$_paths_on"
-FAST_CHG=0; _utype="$(read1 $PSY/usb/type 2>/dev/null) $(read1 $PSY/usb/real_type 2>/dev/null)"
+FAST_CHG=0; _utype=
+for _s in usb $_paths_on; do
+  [ "$_s" = usb ] && [ "$(read1 $PSY/usb/online 2>/dev/null)" != 1 ] && [ "$(read1 $PSY/usb/present 2>/dev/null)" != 1 ] && continue
+  _utype="$_utype $(read1 $PSY/$_s/type 2>/dev/null) $(read1 $PSY/$_s/real_type 2>/dev/null)"
+  _uv=$(voltage_mv "$PSY/$_s/voltage_now" 2>/dev/null)
+  [ "${_uv:-0}" -ge 7000 ] 2>/dev/null && { FAST_CHG=1; _utype="$_utype ${_uv}mV"; }
+done
 case "$_utype" in *HVDCP*|*PD*|*PPS*|*DASH*|*WARP*|*SCP*|*VOOC*) FAST_CHG=1;; esac
 DEFER_INPUT=0; [ "$FAST_CHG" = 1 ] && [ "${MODE:-quick}" != complete ] && DEFER_INPUT=1
 true > "$BK/deferred"
@@ -2806,12 +2824,17 @@ test_level "qpnp upper_limit" /sys/module/qpnp_adaptive_charge/parameters/upper_
 #   esac
 # fi
 
+DEFERRED_DONE=0
+run_deferred(){
+  DEFERRED_DONE=1
+  log ""; stop_check; acc_hold_off
+  log "==== LAYER 4d - deferred input-cut switches (last resort -- nothing safer held) ===="
+  while IFS="	" read -r f onv offv; do stop_check; [ -n "$f" ] && test_switch "$f" "$f" "$onv" "$offv"; done < "$BK/deferred"
+}
 if [ "$ACTIVE" = 1 ] && [ -s "$BK/deferred" ]; then
   _le_enf="$(level_enf)"
   if [ -z "$BYPASS$CUT$DRAIN$_le_enf$BYPASS_HELD" ]; then
-    log ""; stop_check; acc_hold_off
-    log "==== LAYER 4d - deferred input-cut switches (last resort -- nothing safer held) ===="
-    while IFS="	" read -r f onv offv; do stop_check; [ -n "$f" ] && test_switch "$f" "$f" "$onv" "$offv"; done < "$BK/deferred"
+    run_deferred
   else
     log "  (input-cut switches stayed deferred -- a battery-side switch already holds, so the USB input was never disturbed)"
   fi
@@ -3441,15 +3464,24 @@ if [ -z "$SUGGEST" ]; then
   fi
 fi
 }
+settle_reco(){
+  while :; do
+    while [ -n "$RECO_LBL" ] && [ "$RECO_LATCH" = 0 ]; do
+      case "$RECO_CLS" in native-level|cut|bypass|drain) ;; *) break;; esac
+      _fs_sug="${SUGGEST%%" ("*}"
+      finalist_stress "$RECO_LBL" "$_fs_sug" "$RECO_CLS" && return 0
+      _fsr=$(( _fsr + 1 )); FS_DEMOTED=1
+      compute_reco
+    done
+    [ -z "$RECO_LBL" ] && [ "${ACTIVE:-1}" = 1 ] && [ "${DEFERRED_DONE:-0}" = 0 ] && [ -s "$BK/deferred" ] || return 0
+    log "  (every finalist failed the stress test -- testing the deferred input-cut switches before giving up)"
+    run_deferred
+    compute_reco
+  done
+}
 compute_reco
 _fsr=0
-while [ -n "$RECO_LBL" ] && [ "$RECO_LATCH" = 0 ]; do
-  case "$RECO_CLS" in native-level|cut|bypass|drain) ;; *) break;; esac
-  _fs_sug="${SUGGEST%%" ("*}"
-  if finalist_stress "$RECO_LBL" "$_fs_sug" "$RECO_CLS"; then break; fi
-  _fsr=$(( _fsr + 1 )); FS_DEMOTED=1
-  compute_reco
-done
+settle_reco
 
 log ""
 log "############ DECODED: WHAT IS GOING ON IN THIS PHONE ############"
@@ -3715,6 +3747,7 @@ if [ "$_src" != none ] || [ "$_stt" = Charging ] || [ "$_stt" = Full ]; then
   for _u in "$_src" usb main main-charger mainchg charger gccd pc_port dc wireless; do
     [ "$_u" != none ] && [ -d "$PSY/$_u" ] || continue
     case "$_u" in dc|wireless) [ "$_src" = "$_u" ] || continue;; esac
+    [ "$_src" != none ] && [ "$_u" != "$_src" ] && [ -r "$PSY/$_u/online" ] && [ "$(_csr "$PSY/$_u/online")" = 0 ] && continue
     _uc=$(_cscap "$PSY/$_u/current_max")
     [ "${_uc:-0}" -gt "${_imax:-0}" ] 2>/dev/null && _imax=$_uc
     [ "$_vbus" != 0 ] || _vbus=$(voltage_mv "$PSY/$_u/voltage_now")
@@ -3779,7 +3812,7 @@ elif [ "$_imax" = 0 ] && [ "$_iin" = 0 ]; then
   log "|  -> charging via $_sd, but this kernel publishes no input telemetry on any supply. Speed is"
   log "|     judged from the battery side (~$(power_mw "$_vbuv" "$_ibua")mW). This is a reporting gap, NOT a fault"
   log "|     and NOT an ACC limit."
-elif [ "$_fastport" = 1 ] && [ "$_imax" -gt 0 ] 2>/dev/null && [ "$_imax" -le 510 ] 2>/dev/null; then
+elif [ "$_fastport" = 1 ] && [ "$_imax" -gt 0 ] 2>/dev/null && [ "$_imax" -le 510 ] 2>/dev/null && [ "${_iinbad:-0}" = 0 ]; then
   _cvn=
   case "$_ptype" in *HVDCP*)
     [ "${_vbus:-0}" -gt 0 ] 2>/dev/null && [ "${_vbus:-0}" -lt 6000 ] 2>/dev/null \

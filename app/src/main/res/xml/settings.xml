@@ -174,7 +174,7 @@
             app:iconSpaceReserved="false" />
 
         <ListPreference
-            android:defaultValue="60"
+            android:defaultValue="0"
             android:entries="@array/ui_refresh_entries"
             android:entryValues="@array/ui_refresh_values"
             android:key="ui_refresh"
