@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import mattecarra.accapp.models.*
 
-@Database(entities = [AccaProfile::class, ScheduleProfile::class, AccaScript::class], version = 25)
+@Database(entities = [AccaProfile::class, ScheduleProfile::class, AccaScript::class], version = 26)
 @TypeConverters(ConfigConverter::class)
 abstract class AccaRoomDatabase : RoomDatabase()
 {
@@ -362,6 +362,21 @@ abstract class AccaRoomDatabase : RoomDatabase()
             }
         }
 
+        private val MIGRATION_25_26: Migration = object : Migration(25, 26)
+        {
+            override fun migrate(database: SupportSQLiteDatabase)
+            {
+                database.execSQL("DELETE FROM scripts_table WHERE scBody = 'acca --vfloat'")
+                database.execSQL(
+                    "INSERT INTO scripts_table (scName, scDescription, scBody, scOutput, scExitCode, scOrder) " +
+                    "VALUES (?, ?, ?, '', 0, (SELECT COALESCE(MIN(scOrder),0)-1 FROM scripts_table));",
+                    arrayOf<Any>("Fast-charge headroom: status",
+                        "Shows whether the plug-in headroom preset is on, and the fast-charge voltage limit, battery resistance and throttle step currents ACC learned on this phone. Change it with: acca --cdthr-preset on|off|reset",
+                        "acca --cdthr-preset")
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AccaRoomDatabase
         {
             val tempInstance = INSTANCE
@@ -371,7 +386,7 @@ abstract class AccaRoomDatabase : RoomDatabase()
                 // Create database instance here
                 INSTANCE =
                     Room.databaseBuilder(context.applicationContext, AccaRoomDatabase::class.java, DATABASE_NAME)
-                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25)
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26)
                         // If a migration ever throws, or the on-disk DB is a newer/corrupt
                         // version, REBUILD the DB instead of crashing on every launch -- that
                         // crash is what forced a manual uninstall/reinstall ("blank page until
@@ -463,9 +478,9 @@ abstract class AccaRoomDatabase : RoomDatabase()
                 AccaScript(0, "Fast-charge guard: status",
                     "Shows whether cooldown skips pausing charging during VOOC/SuperVOOC/HyperCharge-style fast charging. Change it with: acca --fcguard on|off",
                     "acca --fcguard", "", 0, 6),
-                AccaScript(0, "Voltage float: status",
-                    "Shows whether ACC holds the battery at its resting voltage when the normal hold drains while plugged in, whether it is active now, and why it is off on this phone. Change it with: acca --vfloat on|off|reset",
-                    "acca --vfloat", "", 0, 7),
+                AccaScript(0, "Fast-charge headroom: status",
+                    "Shows whether the plug-in headroom preset is on, and the fast-charge voltage limit, battery resistance and throttle step currents ACC learned on this phone. Change it with: acca --cdthr-preset on|off|reset",
+                    "acca --cdthr-preset", "", 0, 7),
                 AccaScript(0, "Battery Info",
                     "Level, voltage, current, temperature and charging status as the kernel reports them.",
                     "acca -i", "", 0, 8),

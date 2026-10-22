@@ -184,18 +184,18 @@
 
         <CheckBoxPreference
             android:defaultValue="true"
-            android:key="acc_vfloat"
-            android:persistent="false"
-            android:summary="@string/vfloat_pref_summary"
-            android:title="@string/vfloat_pref_title"
-            app:iconSpaceReserved="false" />
-
-        <CheckBoxPreference
-            android:defaultValue="true"
             android:key="acc_fcguard"
             android:persistent="false"
             android:summary="@string/fcguard_pref_summary"
             android:title="@string/fcguard_pref_title"
+            app:iconSpaceReserved="false" />
+
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="acc_cdthr_preset"
+            android:persistent="false"
+            android:summary="@string/cdthr_preset_pref_summary"
+            android:title="@string/cdthr_preset_pref_title"
             app:iconSpaceReserved="false" />
 
         <CheckBoxPreference

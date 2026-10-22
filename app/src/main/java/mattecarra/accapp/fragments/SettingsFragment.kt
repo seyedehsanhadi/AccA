@@ -102,8 +102,9 @@ class SettingsFragment : PreferenceFragmentCompat(), CoroutineScope {
         //
         // Read the live value out of ACC's own config, make the preference agree with it, and put
         // it in the summary. ACC is the authority here; the preference is a mirror.
-        bindAccToggle("acc_vfloat", "--vfloat", R.string.vfloat_pref_summary)
         bindAccToggle("acc_fcguard", "--fcguard", R.string.fcguard_pref_summary)
+        bindAccToggle("acc_cdthr_preset", "--cdthr-preset", R.string.cdthr_preset_pref_summary,
+            "[ -e /sys/class/oplus_chg/battery/cool_down ] || [ -e /sys/devices/virtual/oplus_chg/battery/cool_down ]")
 
         findPreference<ListPreference>("ui_refresh")?.let { pref ->
             val live = Shell.su("sed -n 's/^uiRefresh=//p' /data/adb/vr25/acc-data/config.txt")
@@ -383,15 +384,25 @@ class SettingsFragment : PreferenceFragmentCompat(), CoroutineScope {
         }
     }
 
-    private fun bindAccToggle(key: String, opt: String, about: Int) {
+    private fun bindAccToggle(key: String, opt: String, about: Int, onlyIf: String? = null) {
         val pref = findPreference<CheckBoxPreference>(key) ?: return
-        fun refresh() {
-            val state = Shell.su("/dev/.vr25/acc/acca $opt").exec().out.firstOrNull()?.trim().orEmpty()
+        if (onlyIf != null && !Shell.su(onlyIf).exec().isSuccess) {
+            pref.isVisible = false
+            return
+        }
+        fun refresh(): Boolean {
+            val result = Shell.su("/dev/.vr25/acc/acca $opt").exec()
+            if (!result.isSuccess) return false
+            val state = result.out.firstOrNull()?.trim().orEmpty()
             if (state.isNotEmpty()) pref.isChecked = state.startsWith("on")
             pref.summary = getString(about) +
-                if (state.isNotEmpty()) "\n" + getString(R.string.vfloat_pref_state, state) else ""
+                if (state.isNotEmpty()) "\n" + getString(R.string.acc_toggle_state, state) else ""
+            return true
         }
-        refresh()
+        if (!refresh()) {
+            pref.isVisible = false
+            return
+        }
         pref.setOnPreferenceChangeListener { _, newValue ->
             val ok = Shell.su("/dev/.vr25/acc/acca $opt ${if (newValue as Boolean) "on" else "off"}").exec().isSuccess
             if (ok) {
