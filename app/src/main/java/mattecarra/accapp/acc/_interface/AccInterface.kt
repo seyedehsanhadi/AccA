@@ -44,15 +44,20 @@ interface AccInterface {
     suspend fun isChargerPlugged(): Boolean = withContext(Dispatchers.IO) {
         try {
             val out = Shell.su(
-                "cat /sys/class/power_supply/usb/present /sys/class/power_supply/usb/online " +
+                "cat /sys/class/power_supply/usb/online " +
                 "/sys/class/power_supply/ac/online /sys/class/power_supply/dc/online " +
                 "/sys/class/power_supply/main*/online " +
                 // Wireless was covered only by the dumpsys clause, and "Wireless powered" goes
                 // FALSE while ACC holds a cut -- so a wireless charger plus a hold satisfied
                 // neither test and the app asked the user to plug in something already attached.
-                // present stays 1 through a cut, which is exactly why usb/present is read too.
-                "/sys/class/power_supply/wireless/online /sys/class/power_supply/wireless/present " +
-                "2>/dev/null; dumpsys battery 2>/dev/null"
+                "/sys/class/power_supply/wireless/online 2>/dev/null; " +
+                // present stays 1 through a cut, which is why it is read too. Some MTK phones (Poco X6
+                // Pro) also hold usb/present at 1 with nothing attached; that supply is then offline
+                // with 0 V on the bus, so present counts only while online or the voltage is not 0.
+                "for d in usb wireless; do p=/sys/class/power_supply/\$d; " +
+                "[ \"\$(cat \$p/present 2>/dev/null)\" = 1 ] || continue; " +
+                "[ \"\$(cat \$p/online 2>/dev/null)\" = 1 ] || [ \"\$(cat \$p/voltage_now 2>/dev/null)\" != 0 ] && echo 1; done; " +
+                "dumpsys battery 2>/dev/null"
             ).exec().out
             out.any { it.trim() == "1" } ||
             out.any { Regex("(AC|USB|Wireless|Dock) powered:\\s*true").containsMatchIn(it) }

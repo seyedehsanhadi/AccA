@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.9
+V=7.3.10
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -1906,6 +1906,11 @@ present_now(){
       case "$pv" in 0|1) seen=1; continue;; esac
     fi
     pv="$(rd "$i" | sed -n '1p' | tr -cd 0-9)"
+    # PRESENT=1 beside no input and exactly 0V is the chip, not a cable (duchamp unplugged).
+    # An input cut keeps VBUS, so a cut phone still reads plugged.
+    if [ "$pv" = 1 ] && [ "$(rd "$PSY/$d/online" | sed -n '1p')" != 1 ] && [ "$(rd "$PSY/$d/voltage_now" | sed -n '1p')" = 0 ]; then
+      seen=1; continue
+    fi
     case "$pv" in 1) return 0;; 0) seen=1;; esac
   done
   online_now && return 0
