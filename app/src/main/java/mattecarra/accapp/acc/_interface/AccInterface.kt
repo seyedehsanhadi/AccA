@@ -54,7 +54,16 @@ interface AccInterface {
                 // present stays 1 through a cut, which is why it is read too. Some MTK phones (Poco X6
                 // Pro) also hold usb/present at 1 with nothing attached; that supply is then offline
                 // with 0 V on the bus, so present counts only while online or the voltage is not 0.
+                // Once ACC has seen a Type-C partner as a sink while charging (its .typec-ok marker),
+                // the partner decides for the wired port: duchamp's voltage_now latched 5018 unplugged,
+                // and a partner the phone powers (OTG, power_role [source]) is no charger.
+                "tc=; [ -f /dev/.vr25/acc/.typec-ok ] && for t in /sys/class/typec/port[0-9]*; do " +
+                "case \${t##*/} in *-*) continue;; esac; [ -e \$t ] || continue; tc=none; " +
+                "[ -e \$t-partner ] || continue; " +
+                "case \"\$(cat \$t/power_role 2>/dev/null)\" in *'[source]'*) ;; *sink*) tc=sink;; esac; done; " +
+                "[ \"\$tc\" = sink ] && echo 1; " +
                 "for d in usb wireless; do p=/sys/class/power_supply/\$d; " +
+                "[ \$d = usb ] && [ -n \"\$tc\" ] && continue; " +
                 "[ \"\$(cat \$p/present 2>/dev/null)\" = 1 ] || continue; " +
                 "[ \"\$(cat \$p/online 2>/dev/null)\" = 1 ] || [ \"\$(cat \$p/voltage_now 2>/dev/null)\" != 0 ] && echo 1; done; " +
                 "dumpsys battery 2>/dev/null"

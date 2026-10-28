@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.10
+V=7.3.11
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -1890,7 +1890,7 @@ online_now(){
   return 1
 }
 present_now(){
-  local d i pv seen
+  local d i pv seen _tc _tp
   seen=0
   for i in $PSY/*/present; do
     ex "$i" || continue
@@ -1906,6 +1906,20 @@ present_now(){
       case "$pv" in 0|1) seen=1; continue;; esac
     fi
     pv="$(rd "$i" | sed -n '1p' | tr -cd 0-9)"
+    # A Type-C partner decides attachment once ACC has seen one as a sink with the supply online
+    # (its .typec-ok marker): voltage_now latched 5018 unplugged on duchamp, and a partner the phone
+    # powers (OTG, power_role [source]) is no charger. Without the marker the 0V rule below stands.
+    if [ "$pv" = 1 ] && [ "$d" != wireless ] && [ -f "${TYPEC_OK:-/dev/.vr25/acc/.typec-ok}" ] && [ "$(rd "$PSY/$d/online" | sed -n '1p')" != 1 ]; then
+      _tc=
+      for _tp in "${TYPEC:-/sys/class/typec}"/port[0-9]*; do
+        case "${_tp##*/}" in *-*) continue;; esac
+        [ -e "$_tp" ] || continue
+        _tc=none
+        [ -e "$_tp-partner" ] || continue
+        case "$(rd "$_tp/power_role" | sed -n '1p')" in *"[source]"*) ;; *sink*) _tc=sink; break;; esac
+      done
+      case "$_tc" in sink) return 0;; none) seen=1; continue;; esac
+    fi
     # PRESENT=1 beside no input and exactly 0V is the chip, not a cable (duchamp unplugged).
     # An input cut keeps VBUS, so a cut phone still reads plugged.
     if [ "$pv" = 1 ] && [ "$(rd "$PSY/$d/online" | sed -n '1p')" != 1 ] && [ "$(rd "$PSY/$d/voltage_now" | sed -n '1p')" = 0 ]; then
