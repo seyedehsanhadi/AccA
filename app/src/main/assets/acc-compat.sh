@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.11
+V=7.3.12
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -122,7 +122,7 @@ POLL=3; SETTLE=4; TO=5; MAXSEC=1020; MAX_NEW=20; MAX_CURR=10; MAX_GEN=12
 DID=0; RESTORED=0; ACTIVE=1; SKIPALL=0; WARN=
 BYPASS=; BYPASS_HELD=; LONGOK=; CUT=; DRAIN=; THROTTLE=; NOTHELD=; LEVELOK=; REASSERT=; WORKING=; NEWHITS=; GENHITS=; SUPERHITS=; ADDLINES=
 STABMAP=; LEAKY=; STAB=
-RESUMES=; STUCKS=; CFG_BYPASS=; CFG_CUT=; CFG_DRAIN=; CFG_LEVEL=
+RESUMES=; STUCKS=; CFG_BYPASS=; CFG_CUT=; CFG_DRAIN=; CFG_LEVEL=; LVL_DRAIN=
 ENGDUMPED=0; OBS_UNPLUG=0; OBS_ENGAGE=0; EXTRA_DIRS=""
 CUR_USABLE=1; CUR_FROZEN=0; BLINDV=0; V0=0; VNOISE=0; VDROP=25; VRISE=0; CTYPE0=; PROOF=current
 BL_WHY=; BL_ONLINE=1; BL_CT=; BL_VLAST=0
@@ -640,6 +640,8 @@ classify_unheld(){
   [ "$_cumax" -lt "$6" ] 2>/dev/null && [ "$_cumin" -gt "$7" ] 2>/dev/null && { echo THROTTLE; return; }
   echo NONE; }
 
+lvl_pick(){ case "|$LVL_DRAIN|" in *"|$1|"*) [ -z "$2" ] || return 0;; esac; printf '%s' "$1"; }
+drain_votes(){ _dv=0; for _ki in 1 2 3; do _kc="$(med_cur)"; { online_now && [ "$(sgn "$_kc")" != "$CHGDIR" ] && [ "$(abs "$_kc")" -gt "$IDLE" ]; } 2>/dev/null && _dv=$((_dv+1)); sleep 1; done; echo "$_dv"; }
 reco_pick(){
   for _rp in "native-level:$1" "bypass:$2" "bypass:$4" "cut:$3" "drain:$5" "native-accepts:$6" "throttle:$7"; do
     _rpl="${_rp#*:}"
@@ -1225,6 +1227,14 @@ selftest(){ _sp=0; _sf=0
   _ck up_no_acc    "$(unit_pick uA 0 '')"                       uA
   _ck up_junk_acc  "$(unit_pick mA 0 wat)"                      mA
   _ck reco_native     "$(reco_pick nat bx cx ux dx ax tx)"     "nat|native-level"
+  LVL_DRAIN=
+  _ck lp_keep         "$(lvl_pick nat cx)"                     nat
+  LVL_DRAIN="|nat"
+  _ck lp_drain_cut    "$(reco_pick "$(lvl_pick nat cx)" '' cx '' '' '' '')"  "cx|cut"
+  _ck lp_drain_byp    "$(reco_pick "$(lvl_pick nat bx)" bx '' '' '' '' '')"  "bx|bypass"
+  _ck lp_drain_alone  "$(reco_pick "$(lvl_pick nat '')" '' '' '' dx '' '')" "nat|native-level"
+  _ck lp_drain_other  "$(lvl_pick other cx)"                   other
+  LVL_DRAIN=
   _ck reco_bypassV    "$(reco_pick '' bx cx ux dx ax tx)"      "bx|bypass"
   _ck reco_cut        "$(reco_pick '' '' cx '' dx ax tx)"      "cx|cut"
   _ck reco_unverif_bp "$(reco_pick '' '' '' ux dx ax tx)"      "ux|bypass"
@@ -2671,6 +2681,9 @@ test_level(){
     if [ "$(native_verdict "$SAMP_LAST" "$SAMP_N" "$_lvl_blind" "$_lvl_rearm")" = verified ]; then
       log "    engage stop=${pstop}% at SOC ${CAP}% -> last=$CL ENFORCED + held +$(( _li*6 ))s [native limit VERIFIED]"
       LEVELOK="$LEVELOK|$lbl"; WORKING="${WORKING:-$stop (LEVEL)}"; lvl_enf=1
+      if [ "$_lvl_blind" = 0 ] && [ "${WEAK_CHARGER:-0}" != 1 ] && ! grep -q '^prioritizeBattIdleMode=no' /data/adb/vr25/acc-data/config.txt 2>/dev/null && [ "$(drain_votes)" -ge 2 ] 2>/dev/null; then
+        LVL_DRAIN="$LVL_DRAIN|$lbl"; log "    native limit holds by DRAINING the battery while plugged (last=$CL): a verified cut or bypass is preferred over it"
+      fi
       reg_add native-level "$stop $resume pcap" holds-alone "$lbl"
       [ -n "$CFG_LEVEL" ] || CFG_LEVEL="$stop $resume pcap"
       [ -z "$TEACH_P" ] && { TEACH_P="$stop"; TEACH_ON="$resume"; TEACH_OFF="$pstop"; }
@@ -2948,7 +2961,8 @@ if [ "$ACTIVE" = 1 ] && [ "${UNKNOWN:-0}" != 1 ]; then
       hold_probe; ghit=0
       if [ "$SAMP_LAST" = 0 ] && [ "$SAMP_N" -lt 3 ]; then
         k="$(classify_held)"; log "  mtk[current_cmd '0 1' + en_power_path] -> last=$CL HELD-15s [$k]"
-        route_hit "$k" "mtk-current_cmd" "/proc/mtk_battery_cmd/current_cmd 0::0 0::1 /proc/mtk_battery_cmd/en_power_path 1 0 ($k; verify long-term, current_cmd often re-asserts)" && ghit=1
+        if [ "$BLINDV" = 1 ]; then log "  mtk[current_cmd] not offered: no current reading to prove it holds"
+        else route_hit "$k" "mtk-current_cmd" "/proc/mtk_battery_cmd/current_cmd 0::0 0::1 ($k; verify long-term, current_cmd often re-asserts)" && ghit=1; fi
       elif [ "$SAMP_FIRST" = 0 ] && [ "$SAMP_LAST" = 1 ]; then
         REASSERT="$REASSERT|mtk-current_cmd"; log "  mtk[current_cmd '0 1'] -> DROPPED-THEN-RESUMED [no-hold: WOULD OVERCHARGE - do NOT use; prefer input_suspend]"
       else
@@ -3606,7 +3620,9 @@ pick_usable(){ local l puf; puf="$BK/pickusable"; printf '%s\n' "$1" | tr '|' '\
     [ -n "$pu_pick" ] && break
   done
   printf '%s' "$pu_pick"; }
-cfg_lookup(){ clp="$(label_path "$1")"; [ -n "$clp" ] || return
+cfg_lookup(){ _clr="$(awk -F'\t' -v l="$1" '$4==l && $2!="-" && $2!="" {print $2; exit}' "$REG" 2>/dev/null)"
+  [ -z "$_clr" ] || { printf '%s' "$_clr"; return; }
+  clp="$(label_path "$1")"; [ -n "$clp" ] || return
   _clr="$(printf '%s\n' "$ADDLINES" | sed 's/^[ 	]*//' | grep -F "$clp " | sed -n '1p' | sed 's/ (.*$//')"
   [ -n "$_clr" ] || { _clb="${clp##* }"; _clb="${_clb##*/}"; [ -n "$_clb" ] && _clr="$(printf '%s\n' "$ADDLINES" | sed 's/^[ 	]*//' | grep -E "/${_clb}( |$)" | sed -n '1p' | sed 's/ (.*$//')"; }
   printf '%s' "$_clr"; }
@@ -3671,12 +3687,13 @@ compute_reco(){
 RECO=none; RECO_LATCH=0; RECO_LBL=; RECO_CLS=
 rb="$(pick_usable "$BYPASS")"; rc="$(pick_usable "$CUT")"; rdr="$(pick_usable "$DRAIN")"; rt="$(pick_usable "$THROTTLE")"
 rbh="$(pick_usable "${BYPASS_HELD:-}")"
-_reco="$(reco_pick "$le_enf" "$rbh" "$rc" "$rb" "$rdr" "" "$rt")"
+_reco="$(reco_pick "$(lvl_pick "$le_enf" "$rbh$rc$rb")" "$rbh" "$rc" "$rb" "$rdr" "" "$rt")"
 if [ -n "$_reco" ]; then
   RECO_LBL="$(_lblof "$_reco")"
   RECO_CLS="$(_clsof "$_reco")"
   case "$RECO_CLS" in
-    native-level) [ "${LVL_BY_ACC:-0}" = 1 ] && RECO="$RECO_LBL (native level limit, confirmed in use by ACC)" || RECO="$RECO_LBL (native level limit)";;
+    native-level) [ "${LVL_BY_ACC:-0}" = 1 ] && RECO="$RECO_LBL (native level limit, confirmed in use by ACC)" || RECO="$RECO_LBL (native level limit)"
+                  [ -n "$(lvl_pick "$RECO_LBL" x)" ] || RECO="$RECO_LBL (native level limit, discharges while plugged)";;
     cut)          RECO="$RECO_LBL (CUT)";;
     bypass)       RECO="$RECO_LBL (BYPASS)";;
     drain)        RECO="$RECO_LBL (CUT, discharges while plugged)";;
