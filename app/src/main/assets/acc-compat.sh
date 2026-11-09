@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.12
+V=7.3.13
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -1432,6 +1432,7 @@ snap_add(){
 now(){ rd /proc/uptime | cut -d. -f1; }
 START="$(san "$(now)")"
 over(){ n="$(san "$(now)")"; [ "$n" -gt 0 ] || return 1; [ $(( n - START )) -ge "$MAXSEC" ]; }
+over_by(){ n="$(san "$(now)")"; [ "$n" -gt 0 ] || return 1; [ $(( n - START + $1 )) -ge "$MAXSEC" ]; }
 
 NAME_RE='charg|enable|suspend|disable|bypass|ichg|fcc|aicr|input_current|constant_charge|current_max|chg_en|wired_chg|charge_disable|charging_enable|batt_full|stop_level|start_level|control_(end|start)|upper_limit|mmi|slate_mode|night_charg|charger_limit|chg_enable|smart_charging|batt_protect|charging_state|charge_pause|slow_charg'
 DENY_RE='uevent|/type$|/present$|/status$|/health$|_raw|counter|_now$|_avg$|charge_full|cycle|voltage|temp|therm|time_to|/power/|subsystem|charge_log|safety_timer|factory|test_mode|/fg_|_fg/|batt_range|update_now|/capacity$|hiz|power_path|store_mode|regulator|/otg|vbus|wireless_boost|cool_mode|cool_down|system_temp|temp_cool|step_charg|restricted|brightness|/led|of_node|/driver/|/module/|/wakeup|/sections/|/notes/|modalias|driver_override|nafg|daemon_disable|/device/modalias|/device/power_supply/'
@@ -1440,16 +1441,19 @@ DDIRS="$PSY /sys/class/qcom-battery /sys/class/oplus_chg /sys/class/oplus_chg/ba
 DDIRS_ALL="$DDIRS"
 
 state_dump(){
-  local d f v
+  local d f v _nl _sd0 _sd1
+  _sd0="$(san "$(now)")"; _nl="$(printf '\nx')"; _nl="${_nl%x}"
   true > "$1"
   { for d in $DDIRS_ALL; do ex "$d" || continue
-      { if [ "$HAVE_TO" = 1 ]; then timeout "$TO" find -L "$d" -maxdepth 2 -type f 2>/dev/null; else find -L "$d" -maxdepth 2 -type f 2>/dev/null; fi; } | awk '!seen[$0]++' | sed -n '1,300p' | while read -r f; do
-        printf '%s' "$f" | grep -Eiq "$DENY_RE" && continue
-        printf '%s' "$f" | grep -Eq "$DIFF_DENY" && continue
-        v="$(rd1 "$f" | sed -n '1p' | tr '|\t' '__' | pclean | cut -c1-40)"
-        printf '%s|%s\n' "$f" "$v"
+      { if [ "$HAVE_TO" = 1 ]; then timeout "$TO" find -L "$d" -maxdepth 2 -type f 2>/dev/null; else find -L "$d" -maxdepth 2 -type f 2>/dev/null; fi; } | awk '!seen[$0]++' | sed -n '1,300p' \
+        | grep -Eiv "$DENY_RE" | grep -Ev "$DIFF_DENY" | while read -r f; do
+        v="$(rd1 "$f")"
+        printf '%s\t%s\n' "$f" "${v%%"$_nl"*}"
       done
-    done; } | sort -u > "$1"
+    done; } | LC_ALL=C tr -dc ' -~\t\n' | tr '|' '_' \
+    | awk -F'\t' '{ v = $2; for (i = 3; i <= NF; i++) v = v "_" $i; print $1 "|" substr(v, 1, 40) }' | sort -u > "$1"
+  _sd1="$(san "$(now)")"
+  [ "$_sd0" -gt 0 ] && [ $(( _sd1 - _sd0 )) -gt "${SD_SECS:-0}" ] && SD_SECS=$(( _sd1 - _sd0 )); return 0
 }
 diff_pairs(){ awk -F'|' 'NR==FNR{a[$1]=$2;next} ($1 in a)&&a[$1]!=$2{print $1"|"a[$1]"|"$2}' "$1" "$2" 2>/dev/null; }
 # A current ceiling can accept zero but reject its saved value under a thermal cap.
@@ -1781,7 +1785,7 @@ echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null || :
 _WLNS="$((MAXSEC + 300))000000000"
 echo "amps_switchfinder $_WLNS" > /sys/power/wake_lock 2>/dev/null \
   || echo amps_switchfinder > /sys/power/wake_lock 2>/dev/null || :
-( i=0; lim=$(( (MAXSEC + 120) / 5 )); while [ $i -lt $lim ]; do sleep 5; kill -0 "$MYPID" 2>/dev/null || { echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null; exit 0; }; i=$((i+1)); done; echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null; kill -TERM "$MYPID" 2>/dev/null ) >/dev/null 2>&1 &
+( i=0; lim=$(( (MAXSEC + 300) / 5 )); while [ $i -lt $lim ]; do sleep 5; kill -0 "$MYPID" 2>/dev/null || { echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null; exit 0; }; i=$((i+1)); done; echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null; kill -TERM "$MYPID" 2>/dev/null ) >/dev/null 2>&1 &
 WATCHDOG=$!
 rm -f "$STOPF" "$ART" 2>/dev/null
 stop_check(){ [ -e "$STOPF" ] && { rm -f "$STOPF" 2>/dev/null; log ""; log "===== CANCELLED by user -- restoring native charging + ACC ====="; exit 130; }; return 0; }
@@ -3389,7 +3393,9 @@ if [ "$ACTIVE" = 1 ] && [ "${EARLY_DONE:-0}" = 0 ] && [ -z "$TEACH_P" ] && [ "${
 fi
 log ""
 log "==== LAYER 6e - FIRMWARE TEACHING (induce a known cut, learn every co-moving node, test+verify each as its own switch) ===="
-if [ "$ACTIVE" = 1 ] && [ "${EARLY_DONE:-0}" = 0 ] && q_more && [ "$SKIPALL" = 0 ] && [ -n "$TEACH_P" ] && ex "$TEACH_P" && ! over && gate; then
+_l6e_budget=60; [ "${MODE:-quick}" = complete ] && _l6e_budget=150
+[ -n "$TEACH_P" ] && ! over && over_by "$(( 2 * ${SD_SECS:-0} + _l6e_budget + 60 ))" && log "  (skipped: two node snapshots take ~$(( 2 * ${SD_SECS:-0} ))s here, too little scan time is left to teach and still report)"
+if [ "$ACTIVE" = 1 ] && [ "${EARLY_DONE:-0}" = 0 ] && q_more && [ "$SKIPALL" = 0 ] && [ -n "$TEACH_P" ] && ex "$TEACH_P" && ! over_by "$(( 2 * ${SD_SECS:-0} + _l6e_budget + 60 ))" && gate; then
   log "  teacher = $TEACH_P (on=$TEACH_ON off=$TEACH_OFF) -- inducing a real charge-stop, then watching every node the firmware moves."
   state_dump "$BK/teach_chg.tsv"
   snap_add "$TEACH_P"; wr "$TEACH_P" "$TEACH_OFF"
@@ -3423,7 +3429,7 @@ if [ "$ACTIVE" = 1 ] && [ "${EARLY_DONE:-0}" = 0 ] && q_more && [ "$SKIPALL" = 0
     done < "$TEACHC"
     sort -t'	' -k1,1nr "$BK/teach_rank.tsv" > "$BK/teach_sorted.tsv" 2>/dev/null
     true > "$BK/teach_combo.tsv"; TEACHED=0; TBUILT=0
-    _l6e_t0=$(date +%s 2>/dev/null); _l6e_budget=60; [ "${MODE:-quick}" = complete ] && _l6e_budget=150
+    _l6e_t0=$(date +%s 2>/dev/null)
     while IFS='	' read -r rs tp tcharg theld; do
       over && { log "  [deadline] stop teaching tests"; break; }
       [ "$SKIPALL" = 1 ] && break
