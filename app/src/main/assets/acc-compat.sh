@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.13
+V=7.3.14
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -112,6 +112,8 @@ JRN="${JRN:-$AMPSD/.acc-compat-inflight}"
 RCT="${RCT:-$AMPSD/.acc-compat-recent}"
 LYR="${LYR:-$AMPSD/.acc-compat-layer}"
 DLY="${DLY:-$AMPSD/.acc-compat-danger}"
+RDM="${RDM:-$AMPSD/.acc-compat-reading}"
+DRD="${DRD:-$AMPSD/.acc-compat-readdeny}"
 # Safety
 bootid(){ cat /proc/sys/kernel/random/boot_id 2>/dev/null || echo unknown; }
 PBL="${PBL:-$AMPSD/.probe-blacklist}"
@@ -224,6 +226,14 @@ lyr_danger(){
     [ "$_dl" = "$1" ] && return 0
   done < "$DLY"
   return 1; }
+rdd_has(){
+  [ -n "${1:-}" ] || return 1
+  [ -s "$DRD" ] 2>/dev/null || return 1
+  while IFS="$_BLTAB" read -r _rdl _rdrest || [ -n "${_rdl:-}" ]; do
+    _rdl=${_rdl%"$_BLCR"}
+    [ "$_rdl" = "$1" ] && return 0
+  done < "$DRD"
+  return 1; }
 jrn_begin(){ [ -n "${1:-}" ] || return 0
   mkdir -p "$AMPSD" 2>/dev/null || :
   { printf '%s\n' "$1"; printf '%s\n' "${2-}"; rd "$1" 2>/dev/null | sed -n 1p; } > "$JRN" 2>/dev/null || :
@@ -252,6 +262,23 @@ bl_add(){ [ -n "${1:-}" ] || return 0; bl_has "$1" && return 0
   printf '%s\t%s\t%s\n' "$1" "${2-}" "$(date '+%Y-%m-%d %H:%M' 2>/dev/null)" >> "$BLF" 2>/dev/null || :
   sync 2>/dev/null || :; }
 survivor_check(){
+  if [ -s "$RDM" ] 2>/dev/null; then
+    _rdd=$(cut -f1 "$RDM" 2>/dev/null); _rdb=$(cut -f2 "$RDM" 2>/dev/null)
+    rm -f "$RDM" 2>/dev/null || :
+    if [ -n "$_rdd" ] && [ -n "$_rdb" ] && [ "$_rdb" != unknown ] && [ "$_rdb" != "$(bootid)" ]; then
+      mkdir -p "$AMPSD" 2>/dev/null || :
+      rdd_has "$_rdd" || printf '%s\t%s\n' "$_rdd" "$(date '+%Y-%m-%d %H:%M' 2>/dev/null)" >> "$DRD" 2>/dev/null || :
+      rm -f "$RCT" "$LYR" 2>/dev/null || :
+      sync 2>/dev/null || :
+      log ""
+      log "  !! Your phone restarted while an earlier scan was only READING the charger folder"
+      log "  !!   $_rdd"
+      log "  !! Nothing was being written, so no switch is blamed or blacklisted."
+      log "  !! The scan's node snapshots will leave that folder out on this phone. To allow it again:"
+      log "  !!   --blacklist rm read:$_rdd"
+      log ""
+    fi
+  fi
   if [ -s "$RCT" ] 2>/dev/null; then
     _rcn=$(cut -f1 "$RCT" 2>/dev/null); _rcv=$(cut -f2 "$RCT" 2>/dev/null); _rcb=$(cut -f3 "$RCT" 2>/dev/null)
     if [ -n "$_rcb" ] && [ "$_rcb" != unknown ] && [ "$_rcb" = "$(bootid)" ]; then
@@ -424,8 +451,18 @@ case "${1:-}" in --blacklist)
         done < "$DLY"
         echo ""
       fi
+      if [ -s "$DRD" ]; then
+        echo "Charger folders not read on this phone (it restarted while a scan read them):"
+        while IFS= read -r _dline || [ -n "${_dline:-}" ]; do
+          case "$_dline" in ''|'#'*) continue;; esac
+          _dl=${_dline%%"$_BLTAB"*}; _dw=${_dline#*"$_BLTAB"}; [ "$_dw" = "$_dline" ] && _dw=
+          echo "  read:$_dl${_dw:+   [$_dw]}"
+        done < "$DRD"
+        echo ""
+      fi
       echo "Remove one:  --blacklist rm <node>      Remove all:  --blacklist clear"
-      echo "A layer:     --blacklist rm layer:<name>";;
+      echo "A layer:     --blacklist rm layer:<name>"
+      echo "A folder:    --blacklist rm read:<folder>";;
     add)
       [ -n "${2:-}" ] || { echo "usage: --blacklist add <full/sysfs/path>"; exit 2; }
       bl_add "$2"
@@ -457,7 +494,28 @@ case "${1:-}" in --blacklist)
           fi
           [ "$_rmgot" = 1 ] && echo "layer $_rml will be scanned again" || echo "not skipped: layer $_rml"
           exit 0;;
+        read:*)
+          _rml=${2#read:}; _rmgot=0
+          if [ -s "$DRD" ]; then
+            true > "$DRD.tmp" 2>/dev/null || :
+            while IFS= read -r _dline || [ -n "${_dline:-}" ]; do
+              _df=${_dline%%"$_BLTAB"*}; _df=${_df%"$_BLCR"}
+              [ "$_df" = "$_rml" ] && { _rmgot=1; continue; }
+              printf '%s\n' "$_dline" >> "$DRD.tmp" 2>/dev/null || :
+            done < "$DRD"
+            if [ -s "$DRD.tmp" ]; then mv -f "$DRD.tmp" "$DRD" 2>/dev/null || :
+            else rm -f "$DRD.tmp" "$DRD" 2>/dev/null || :; fi
+            sync 2>/dev/null || :
+          fi
+          if [ "$_rmgot" = 1 ] && rdd_has "$_rml"; then
+            echo "could not remove: read:$_rml" >&2
+            echo "The list at $DRD could not be rewritten (read-only or full /data?)." >&2
+            exit 1
+          fi
+          [ "$_rmgot" = 1 ] && echo "folder $_rml will be read again" || echo "not skipped: folder $_rml"
+          exit 0;;
       esac
+      rm -f "$AMPSD/.bl-released-${2##*/}" 2>/dev/null || :
       _rmn=${2##*/power_supply/}; _rmfp=/sys/class/power_supply/$_rmn; _rmgot=0
       if [ -s "$BLF" ]; then
         true > "$BLF.tmp" 2>/dev/null || :
@@ -504,10 +562,10 @@ case "${1:-}" in --blacklist)
         echo "not blacklisted: $2"
       fi;;
     clear)
-      rm -f "$BLF" "$DLY" 2>/dev/null || :
+      rm -f "$BLF" "$DLY" "$DRD" "$AMPSD"/.bl-released-* 2>/dev/null || :
       [ -e "$PBL" ] && { true > "$PBL" 2>/dev/null || :; }
       sync 2>/dev/null || :
-      if [ -s "$BLF" ] || [ -s "$PBL" ] || [ -s "$DLY" ]; then
+      if [ -s "$BLF" ] || [ -s "$PBL" ] || [ -s "$DLY" ] || [ -s "$DRD" ]; then
         echo "could not clear the blocked list (read-only or full /data?)." >&2
         exit 1
       fi
@@ -1441,16 +1499,21 @@ DDIRS="$PSY /sys/class/qcom-battery /sys/class/oplus_chg /sys/class/oplus_chg/ba
 DDIRS_ALL="$DDIRS"
 
 state_dump(){
-  local d f v _nl _sd0 _sd1
+  local d f v _nl _sd0 _sd1 _sdb
   _sd0="$(san "$(now)")"; _nl="$(printf '\nx')"; _nl="${_nl%x}"
   true > "$1"
+  [ -n "${RDM:-}" ] && _sdb="$(bootid)"
   { for d in $DDIRS_ALL; do ex "$d" || continue
+      if [ -n "${_sdb:-}" ]; then
+        rdd_has "$d" && continue
+        [ "${2:-}" = held ] || { printf '%s\t%s\n' "$d" "$_sdb" 2>/dev/null > "$RDM" || :; sync 2>/dev/null || :; }
+      fi
       { if [ "$HAVE_TO" = 1 ]; then timeout "$TO" find -L "$d" -maxdepth 2 -type f 2>/dev/null; else find -L "$d" -maxdepth 2 -type f 2>/dev/null; fi; } | awk '!seen[$0]++' | sed -n '1,300p' \
         | grep -Eiv "$DENY_RE" | grep -Ev "$DIFF_DENY" | while read -r f; do
         v="$(rd1 "$f")"
         printf '%s\t%s\n' "$f" "${v%%"$_nl"*}"
       done
-    done; } | LC_ALL=C tr -dc ' -~\t\n' | tr '|' '_' \
+    done; [ -z "${_sdb:-}" ] || { rm -f "$RDM" 2>/dev/null; sync 2>/dev/null; }; } | LC_ALL=C tr -dc ' -~\t\n' | tr '|' '_' \
     | awk -F'\t' '{ v = $2; for (i = 3; i <= NF; i++) v = v "_" $i; print $1 "|" substr(v, 1, 40) }' | sort -u > "$1"
   _sd1="$(san "$(now)")"
   [ "$_sd0" -gt 0 ] && [ $(( _sd1 - _sd0 )) -gt "${SD_SECS:-0}" ] && SD_SECS=$(( _sd1 - _sd0 )); return 0
@@ -1700,7 +1763,7 @@ restore_publish(){
 
 restore(){
   [ "$RESTORED" = 1 ] && return; RESTORED=1
-  rm -f "$LYR" 2>/dev/null || :
+  rm -f "$LYR" "$RDM" 2>/dev/null || :
   _RESTORING=1
   echo amps_switchfinder > /sys/power/wake_unlock 2>/dev/null || :
   trap '' INT TERM HUP
@@ -2694,7 +2757,7 @@ test_level(){
       ADDLINES="$ADDLINES
     $stop $resume pcap (native level limit; ON/resume value=$resume to re-arm)"
       if [ "$ENGDUMPED" = 0 ] && [ -s "$SCHG" ]; then
-        state_dump "$SHELD"; ENGDUMPED=1
+        state_dump "$SHELD" held; ENGDUMPED=1
         OBS_ENGAGE="$(diff_pairs "$SCHG" "$SHELD" | wc -l | tr -d ' ')"
         log "    observe: $OBS_ENGAGE node value(s) changed while firmware held charging off"
         diff_pairs "$SCHG" "$SHELD" | sed -n '1,10p' | pclean2 | while read -r l; do log "      ~ $l"; done
@@ -3404,7 +3467,7 @@ if [ "$ACTIVE" = 1 ] && [ "${EARLY_DONE:-0}" = 0 ] && q_more && [ "$SKIPALL" = 0
     log "  (teacher did not stop charging this attempt -- skipping teach; the diff layers above still apply)"
     wr "$TEACH_P" "$TEACH_ON"
   else
-    state_dump "$SHELD2"
+    state_dump "$SHELD2" held
     wr "$TEACH_P" "$TEACH_ON"; sleep "$SETTLE"
     tr=0; while [ "$tr" -lt 8 ] && [ "$(chg_now)" = 0 ]; do sleep 2; tr=$((tr+2)); [ "$tr" = 4 ] && defaults_native; done
     diff_pairs "$BK/teach_chg.tsv" "$SHELD2" > "$TEACHC"
