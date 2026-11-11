@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.14
+V=7.3.15
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -161,7 +161,7 @@ OUTBASE="acc-compat-report-$TS.txt"
 OUT="$OUTDIR/$OUTBASE"
 n=1; while [ -e "$OUT" ]; do OUTBASE="acc-compat-report-$TS-$n.txt"; OUT="$OUTDIR/$OUTBASE"; n=$((n+1)); done
 OUT2="$TMPD/$OUTBASE"
-true > "$OUT" 2>/dev/null; true > "$OUT2" 2>/dev/null; true > "$SNAP" 2>/dev/null; true > "$DISC" 2>/dev/null; true > "$SNLIST" 2>/dev/null
+true > "$OUT" 2>/dev/null; true > "$OUT2" 2>/dev/null; true > "$SNAP" 2>/dev/null; true > "$BK/wr-accepted" 2>/dev/null; true > "$BK/wr-refused" 2>/dev/null; true > "$DISC" 2>/dev/null; true > "$SNLIST" 2>/dev/null
 true > "$SCHG" 2>/dev/null; true > "$SUNP" 2>/dev/null; true > "$SHELD" 2>/dev/null; true > "$GENC" 2>/dev/null; true > "$BK/tested" 2>/dev/null
 true > "$BK/graded" 2>/dev/null
 true > "$BK/dead" 2>/dev/null; true > "$BK/stab" 2>/dev/null
@@ -413,7 +413,13 @@ wr(){ ex "$1" || return 1
   else { printf '%s\n' "$2" > "$1"; } 2>/dev/null; fi
   _wrc=$?
   jrn_end "$1" "$2"
+  if [ "$_wrc" = 0 ]; then printf '%s\n' "$1" >> "$BK/wr-accepted"; else printf '%s\t%s\n' "$1" "$2" >> "$BK/wr-refused"; fi 2>/dev/null
   return $_wrc
+}
+fw_moved(){
+  grep -qxF "$1" "$BK/wr-accepted" 2>/dev/null && return 1
+  grep -qxF "$1	$2" "$BK/wr-refused" 2>/dev/null && return 1
+  cut -f1 "$BK/wr-refused" 2>/dev/null | grep -qxF "$1"
 }
 [ "${_STONLY:-}" = 1 ] || survivor_check 2>/dev/null || :
 
@@ -680,6 +686,7 @@ minimize_combo(){
     log "    (minimization inconclusive -- keeping the full set)"; }
 }
 
+level_flat(){ level_enf | while read -r _lf; do case "|$LVL_DRAIN|" in *"|$_lf|"*) ;; *) printf '%s\n' "$_lf";; esac; done; }
 level_writable(){ printf '%s' "${LEVELOK:-}" | tr '|' '
 ' | sed '/^$/d' | grep -v '(ro)$'; }
 
@@ -1543,7 +1550,7 @@ safe_to_write(){ st_bn="${1##*/}"
   printf '%s' "$st_bn" | grep -Eq "^($TRUST_RE)$" && return 0
   return 1; }
 SUPERDENY_RE='cc_soc|/soc$|_soc$|msoc|rsoc|soc_now|soc_ajust|soc_adjust|coulomb|/bms|_bms|-bms|/fuel|gauge|/fg_|_fg$|/maxfg/|cc_step|cv_step|usb_role|typec|moisture|/lpd|pd_disabled|pd_current|pd_curr|pdo_|pps_|apdo|/vreg|temp|therm|batt_verify|pagenumber|authen'
-SHAPEDENY_RE='reset|reboot|shutdown|poweroff|/display|panel|backlight|/lcd|modem|/radio|baseband|/fan|/gpio|/led|/key|vibrat|haptic|camera|torch|/cpu|/clk|/dma|/rtc|/nfc|/wlan|/wifi|/bt_|bluetooth|/sim|sdcard|/sec_|sysrq|crash|panic|/dump|recovery|fastboot|download|/audio|/sound|/sensor|proximity|fingerprint|host_mode|dual_role|peripheral|latch|fuse|efuse|oneshot|one_shot|write_protect|wprotect|_lock$|/lock|perm_|_perm$|align|sbu|force_epp|contaminant|accessor|sink_current|sdp_enum|update_sdp|qien|aacp|aafv|aacr|cal_mode|cal_state|sr_state|_state$|_status$|_type$|_filtered|has_wlc|txdone|rxdone|txbusy|aicl_delay|aicl_icl|irq_hpd|trickle_dry|trickle_version|trickle_cnt_thr|/count$|usb_limit|/compatibility|log_current|resistance_id|/wireless/device/|/frs$|gpp_enhanced|mitigate_threshold|negopower|rxlen|dc_icl|short_c_|call_mode|time_zone|em_mode|endurance|bcc_|ufcs|voocchg|ppschg|quick_mode|chg_i2c|i2c_err|notify_code|batt_cb|smartchg|parallel_chg|_?learn|fake_|referance_|reference_power|constant_power|remaining_time|average_current|/deltafv|over_peak|battmoni|battcont|blank_status|hifi_|cid_status|chip_ok|_online$|_present$|smart_batt|smb_iin|_iin$|bus_delta|bus_current|tfullq|tremq|fcc_soh|fg1_fastcharge|verify_slave|bap_match|last_node|nvt_|force_.*update|_update_ops|pairing|first_usage|usage_date|dp_dm|comp_clamp|toggle_stat|_reason$|apsd|connector_type|adapter_cc|hvdcp|pe_start'
+SHAPEDENY_RE='reset|reboot|shutdown|poweroff|/display|panel|backlight|/lcd|modem|/radio|baseband|/fan|/gpio|/led|/key|vibrat|haptic|camera|torch|/cpu|/clk|/dma|/rtc|/nfc|/wlan|/wifi|/bt_|bluetooth|/sim|sdcard|/sec_|sysrq|crash|panic|/dump|recovery|fastboot|download|/audio|/sound|/sensor|proximity|fingerprint|host_mode|dual_role|peripheral|latch|fuse|efuse|oneshot|one_shot|activat|write_protect|wprotect|_lock$|/lock|perm_|_perm$|align|sbu|force_epp|contaminant|accessor|sink_current|sdp_enum|update_sdp|qien|aacp|aafv|aacr|cal_mode|cal_state|sr_state|_state$|_status$|_type$|_filtered|has_wlc|txdone|rxdone|txbusy|aicl_delay|aicl_icl|irq_hpd|trickle_dry|trickle_version|trickle_cnt_thr|/count$|usb_limit|/compatibility|log_current|resistance_id|/wireless/device/|/frs$|gpp_enhanced|mitigate_threshold|negopower|rxlen|dc_icl|short_c_|call_mode|time_zone|em_mode|endurance|bcc_|ufcs|voocchg|ppschg|quick_mode|chg_i2c|i2c_err|notify_code|batt_cb|smartchg|parallel_chg|_?learn|fake_|referance_|reference_power|constant_power|remaining_time|average_current|/deltafv|over_peak|battmoni|battcont|blank_status|hifi_|cid_status|chip_ok|_online$|_present$|smart_batt|smb_iin|_iin$|bus_delta|bus_current|tfullq|tremq|fcc_soh|fg1_fastcharge|verify_slave|bap_match|last_node|nvt_|force_.*update|_update_ops|pairing|first_usage|usage_date|dp_dm|comp_clamp|toggle_stat|_reason$|apsd|connector_type|adapter_cc|hvdcp|pe_start'
 super_safe(){ _ssbn="${1##*/}"
   bl_has "$1" && return 1
   printf '%s' "$1"     | grep -Eiq "$DANGER_RE"    && return 1
@@ -1671,7 +1678,7 @@ icl_repair(){
 # Keep exact paths; two supplies can expose the same basename.
 restore_verify(){
   local p v rb
-  fail=0; rbfails=; RESTORE_EVIDENCE=0
+  fail=0; rbfails=; rbmoved=; RESTORE_EVIDENCE=0
   [ -r "$SNAP" ] || { fail=1; rbfails=" saved controls unavailable"; return 1; }
   true > "$BK/restore-failed.tsv" || { fail=1; rbfails=" verification evidence unavailable"; return 1; }
   while IFS="	" read -r p v; do
@@ -1680,7 +1687,9 @@ restore_verify(){
       */input_current_limited|*/bcc_parms|*/battery_rm|*/resistance|*/ssoc_details|*/charger_temp|*/die_health) continue;;
     esac
     rb="$(rd "$p" | sed -n '1p')"
-    if ! ex "$p" || [ -z "$v" ] || [ -z "$rb" ] || [ "$rb" != "$v" ]; then
+    if ex "$p" && [ -n "$rb" ] && [ "$rb" != "$v" ] && fw_moved "$p" "$rb"; then
+      rbmoved="$rbmoved $p($v->$rb)"
+    elif ! ex "$p" || [ -z "$v" ] || [ -z "$rb" ] || [ "$rb" != "$v" ]; then
       fail=$((fail+1)); rbfails="$rbfails $p(want=$v got=${rb:-unavailable})"
       printf '%s\t%s\t%s\n' "$p" "$v" "${rb:-unavailable}" >> "$BK/restore-failed.tsv" || return 1
     fi
@@ -1801,6 +1810,7 @@ restore(){
           # partially applied still differs and must be replayed.
           rb="$(rd "$p" | sed -n '1p')"
           [ -n "$v" ] && [ "$rb" = "$v" ] && continue
+          fw_moved "$p" "$rb" && continue
           wr "$p" "$v" || log "  [restore-write-failed] $p requested=$v"
         done < "$SNAP"
         restore_verify && break
@@ -1809,6 +1819,7 @@ restore(){
     else
       restore_verify || :
     fi
+    [ -n "${rbmoved:-}" ] && log "  note: the firmware changed$rbmoved itself; AMPS's writes there were refused, so the firmware's value is kept."
     if [ "$fail" -gt 0 ]; then
       log "  ! $fail unresolved saved control(s):${rbfails} -- cause unverified; do not treat this as successful restoration."
     fi
@@ -1853,10 +1864,10 @@ WATCHDOG=$!
 rm -f "$STOPF" "$ART" 2>/dev/null
 stop_check(){ [ -e "$STOPF" ] && { rm -f "$STOPF" 2>/dev/null; log ""; log "===== CANCELLED by user -- restoring native charging + ACC ====="; exit 130; }; return 0; }
 acc_hold_off(){ [ "${ACC_WAS:-0}" = 1 ] && [ -n "${ACC_BIN:-}" ] && acc_to "$ACC_BIN" -D stop >/dev/null 2>&1; return 0; }
-q_more(){ [ "${MODE:-quick}" = complete ] && return 0; [ -z "${BYPASS:-}${BYPASS_HELD:-}${CFG_LEVEL:-}" ]; }
+q_more(){ [ "${MODE:-quick}" = complete ] && return 0; [ -z "${BYPASS:-}${BYPASS_HELD:-}$(level_flat)" ]; }
 have_clean_winner(){
   { [ "${UNKNOWN:-0}" = 1 ] || [ "${WANT_UNPLUG:-0}" = 1 ]; } && return 1
-  [ -n "${CFG_LEVEL:-}" ] && return 0
+  [ -n "$(level_flat)" ] && return 0
   _hcw_ifs=$IFS; IFS='|'
   for _hw in ${BYPASS_HELD:-} ${CUT:-}; do
     [ -n "$_hw" ] || continue
@@ -3592,9 +3603,9 @@ if [ "$ACTIVE" = 0 ]; then
     level_writable | while read -r l; do log "     - $l"; done
     log "  -> ACC can almost certainly cap charging on this phone. Re-run plugged in (40-80%) to confirm enforcement."
   fi
-elif [ -n "$LEVELOK" ] && [ -n "$(level_enf)" ]; then
+elif [ -n "$(level_flat)" ]; then
   log "YES (BEST): native firmware level-limit works, enforcement confirmed -- the most reliable cap (firmware can't overshoot); ACC drives it and the battery holds flat."
-  level_enf | while read -r l; do log "     - $l"; done
+  level_flat | while read -r l; do log "     - $l"; done
 elif [ -n "${BYPASS_HELD:-}" ]; then
   log "YES (BEST bypass): verified-held TRUE BYPASS -- battery idle while the charger powers the phone, and it held through the long re-arm/leak test (no creep, no fake-idle). Gentlest on the battery with cut-grade reliability, so it is preferred over an unclassified charge stop here."
   printf '%s\n' "$BYPASS_HELD" | tr '|' '\n' | sed '/^$/d' | while read -r l; do log "     - $l"; done
@@ -3608,6 +3619,9 @@ elif [ -n "$CUT" ]; then
     log "YES: CUT candidate stopped charging during the initial hold. Finalist hold and resume verification below determines whether to recommend it."
   fi
   printf '%s\n' "$CUT" | tr '|' '\n' | sed '/^$/d' | while read -r l; do log "     - $l"; done
+elif [ -n "$(level_enf)" ]; then
+  log "PARTIAL: the native firmware level-limit is enforced, but it holds by DRAINING the battery while plugged, so the level slowly falls and recharges."
+  level_enf | while read -r l; do log "     - $l"; done
 elif [ -n "$DRAIN" ]; then
   log "PARTIAL: only switches that DISCHARGE while plugged hold. Usable but battery drains slowly when capped."
   printf '%s\n' "$DRAIN" | tr '|' '\n' | sed '/^$/d' | while read -r l; do log "     - $l"; done
@@ -3625,11 +3639,11 @@ log ""
 log "---- Can the phone run on the cable WITHOUT charging the battery? ----"
 if [ -n "$BYPASS" ]; then
   log "  YES (lowest wear): TRUE BYPASS -- charger powers the phone directly, battery stays IDLE (no charge, no discharge). Gentlest on the battery, though a leak-verified charge stop is the more reliable cap (see RECOMMENDED)."
-elif [ -n "$LEVELOK" ] && [ -n "$(level_enf)" ]; then
+elif [ -n "$(level_flat)" ]; then
   log "  NATIVE LIMIT: the firmware stopped charging at the limit; charger-powered battery idle was not separately established."
 elif [ -n "$CUT" ]; then
   log "  UNCONFIRMED: charging stopped, but charger-powered battery idle was not established. CUT is a charge-stop category, not proof of input-power removal."
-elif [ -n "$DRAIN" ]; then
+elif [ -n "$DRAIN$(level_enf)" ]; then
   log "  DRAIN: the battery discharges while plugged. This does not establish whether charger input is absent or insufficient."
 elif [ "$ACTIVE" = 0 ]; then
   log "  UNKNOWN: charge tests were skipped (plug in at 40-80% and re-run to find out)."
