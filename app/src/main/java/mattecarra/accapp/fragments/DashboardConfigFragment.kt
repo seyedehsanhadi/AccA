@@ -200,6 +200,7 @@ class DashboardConfigFragment() : ScopedFragment(), SharedPreferences.OnSharedPr
     {
         launch {
 
+            ProfileUtils.adoptScheduledProfile(mPrefs) { mViewModel.getProfileById(it) != null }
             val profileId = ProfileUtils.getCurrentProfile(mPrefs)
             // readConfig() is a blocking root call; run it off the main thread and
             // never let a failure crash the dashboard.

@@ -988,7 +988,8 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                                             configProfile.configForApply(),
                                             ConfigUpdaterEnable(
                                                 PreferenceManager.getDefaultSharedPreferences(this@MainActivity))
-                                                .forProfile(configProfile.pEnables)
+                                                .forProfile(configProfile.pEnables),
+                                            sourceProfileId = configProfile.uid
                                         )
                                 }
                         } catch (e: Exception) {
@@ -1021,7 +1022,8 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                                 schedule.profile.accConfig,
                                 // "Keep current config" must keep its GATES too; without this the edit rewrote the
                                 // DJS command with every section re-enabled.
-                                schedule.cue
+                                schedule.cue,
+                                schedule.profile.sourceProfileId
                             )
                     -2L -> //edit current config
                         Intent(
@@ -1110,7 +1112,8 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                                         // configForApply() + forProfile(), the pair the ADD path already uses. Raw accConfig
                                         // with no gates pushed sections the profile has switched off.
                                         ConfigUpdaterEnable(androidx.preference.PreferenceManager
-                                            .getDefaultSharedPreferences(this@MainActivity)).forProfile(configProfile.pEnables)
+                                            .getDefaultSharedPreferences(this@MainActivity)).forProfile(configProfile.pEnables),
+                                        sourceProfileId = configProfile.uid
                                     )
                             }
                     }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.withContext
 import mattecarra.accapp.database.AccaRoomDatabase
 import mattecarra.accapp.database.ScheduleDao
 import mattecarra.accapp.djs.Djs
+import mattecarra.accapp.djs.DjsInterface
+import mattecarra.accapp.models.AccaProfile
 import mattecarra.accapp.models.AccConfig
 import mattecarra.accapp.acc.ConfigUpdaterEnable
 import mattecarra.accapp.models.ScheduleProfile
@@ -66,20 +68,20 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun addSchedule(scheduleName: String, time: String, executeOnce: Boolean, executeOnBoot: Boolean, profile: AccConfig, cue: ConfigUpdaterEnable = ConfigUpdaterEnable()) = viewModelScope.launch {
+    fun addSchedule(scheduleName: String, time: String, executeOnce: Boolean, executeOnBoot: Boolean, profile: AccConfig, cue: ConfigUpdaterEnable = ConfigUpdaterEnable(), sourceProfileId: Int = 0) = viewModelScope.launch {
         try {
-            val id = insertScheduleProfile(ScheduleProfile(0, scheduleName, profile, cue.toMask()))
+            val id = insertScheduleProfile(ScheduleProfile(0, scheduleName, profile, cue.toMask(), sourceProfileId))
             val ok = Djs.instance.append(
-                Schedule(true, time, executeOnce, executeOnBoot, ScheduleProfile(id, scheduleName, profile, cue.toMask()), cue).toDjsSchedule()
+                Schedule(true, time, executeOnce, executeOnBoot, ScheduleProfile(id, scheduleName, profile, cue.toMask(), sourceProfileId), cue).toDjsSchedule()
             )
             if (!ok) mSchedulesDao.deleteById(id)   // roll back the orphan DB row if the DJS write failed
             refreshSchedules()
         } catch (e: Exception) { Log.e(TAG, "addSchedule failed: ${e.message}") }
     }
 
-    fun editSchedule(id: Int, scheduleName: String, isEnabled: Boolean, time: String, executeOnce: Boolean, executeOnBoot: Boolean, profile: AccConfig, cue: ConfigUpdaterEnable = ConfigUpdaterEnable()) = viewModelScope.launch {
+    fun editSchedule(id: Int, scheduleName: String, isEnabled: Boolean, time: String, executeOnce: Boolean, executeOnBoot: Boolean, profile: AccConfig, cue: ConfigUpdaterEnable = ConfigUpdaterEnable(), sourceProfileId: Int = 0) = viewModelScope.launch {
         try {
-            val scheduleProfile = ScheduleProfile(id, scheduleName, profile, cue.toMask())
+            val scheduleProfile = ScheduleProfile(id, scheduleName, profile, cue.toMask(), sourceProfileId)
             val ok = Djs.instance.edit(
                 Schedule(isEnabled, time, executeOnce, executeOnBoot, scheduleProfile, cue).toDjsSchedule()
             )
@@ -98,7 +100,25 @@ class SchedulesViewModel(application: Application) : AndroidViewModel(applicatio
         } catch (e: Exception) { Log.e(TAG, "removeSchedule failed: ${e.message}") }
     }
 
-    companion object { private const val TAG = "SchedulesViewModel" }
+    companion object {
+        private const val TAG = "SchedulesViewModel"
+
+        suspend fun syncProfileSchedules(profile: AccaProfile, base: ConfigUpdaterEnable, dao: ScheduleDao, djs: DjsInterface = Djs.instance) {
+            if (profile.uid <= 0) return
+            try {
+                val cue = base.forProfile(profile.pEnables)
+                val entries = djs.list()
+                for (row in dao.getBySourceProfile(profile.uid)) {
+                    val entry = entries.firstOrNull { it.scheduleProfileId == row.uid } ?: continue
+                    try {
+                        val updated = row.copy(accConfig = profile.configForApply(), cueMask = cue.toMask())
+                        if (djs.edit(Schedule(entry.isEnabled, entry.time, entry.executeOnce, entry.executeOnBoot, updated, cue).toDjsSchedule())) dao.update(updated)
+                        else LogExt().e(TAG, "syncProfileSchedules: DJS edit returned false for id=${row.uid}; DB left unchanged")
+                    } catch (e: Exception) { Log.e(TAG, "syncProfileSchedules row ${row.uid} failed: ${e.message}") }
+                }
+            } catch (e: Exception) { Log.e(TAG, "syncProfileSchedules failed: ${e.message}") }
+        }
+    }
 
     private suspend fun insertScheduleProfile(schedule: ScheduleProfile): Int {
         return mSchedulesDao.insert(schedule).toInt()

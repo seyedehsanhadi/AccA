@@ -20,6 +20,9 @@ interface ScheduleDao {
     @Query("SELECT * FROM schedules_table WHERE uid == :id")
     suspend fun getScheduleById(id: Int): ScheduleProfile?
 
+    @Query("SELECT * FROM schedules_table WHERE sourceProfileId == :id")
+    suspend fun getBySourceProfile(id: Int): List<ScheduleProfile>
+
     @Query("DELETE FROM schedules_table")
     suspend fun deleteAll()
 }

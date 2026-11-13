@@ -45,6 +45,8 @@ data class Schedule(val isEnabled: Boolean, val time: String, val executeOnce: B
 
         string.append(body)
 
+        string.append("; echo ").append(profile.sourceProfileId).append(" > /data/adb/vr25/acc-data/.acca-sched-profile")
+
         if(executeOnce)
             string.append("; : --delete")
 

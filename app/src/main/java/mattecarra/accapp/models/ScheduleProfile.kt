@@ -11,5 +11,6 @@ data class ScheduleProfile(
     @Embedded var accConfig: AccConfig,
     // The gates in force when this schedule was written. Empty = all enabled, which is what
     // every row created before this column existed holds.
-    var cueMask: String = ""
+    var cueMask: String = "",
+    var sourceProfileId: Int = 0
 )

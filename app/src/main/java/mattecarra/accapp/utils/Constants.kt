@@ -2,6 +2,7 @@ package mattecarra.accapp.utils
 
 object Constants {
     val PROFILE_KEY = "profile"
+    val PROFILE_SET_AT_KEY = "profileSetAt"
     val PROFILE_CONFIG_KEY = "profileConfig"
     val PROFILE_ID_KEY = "profileId"
     val ACC_HAS_CHANGES = "hasChanges"

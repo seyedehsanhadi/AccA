@@ -7,7 +7,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import mattecarra.accapp.database.AccaRoomDatabase
+import mattecarra.accapp.acc.ConfigUpdaterEnable
 import mattecarra.accapp.database.ProfileDao
+import mattecarra.accapp.database.ScheduleDao
 import mattecarra.accapp.models.AccaProfile
 import mattecarra.accapp.utils.LogExt
 
@@ -15,12 +17,14 @@ class ProfilesViewModel(application: Application) : AndroidViewModel(application
 
     private val mProfilesListLiveData: LiveData<List<AccaProfile>>
     private val mProfileDao: ProfileDao
+    private val mScheduleDao: ScheduleDao
     private val TAG = "ProfilesViewModelDAO"
 
     init
     {
         val accaDatabase = AccaRoomDatabase.getDatabase(application)
         mProfileDao = accaDatabase.profileDao()
+        mScheduleDao = accaDatabase.scheduleDao()
         mProfilesListLiveData = mProfileDao.getAllProfiles()
     }
 
@@ -58,5 +62,6 @@ class ProfilesViewModel(application: Application) : AndroidViewModel(application
     fun updateProfile(profile: AccaProfile) = viewModelScope.launch {
         LogExt().d(TAG,"updateProfile(): ${profile.profileName}")
         mProfileDao.update(profile)
+        SchedulesViewModel.syncProfileSchedules(profile, ConfigUpdaterEnable(androidx.preference.PreferenceManager.getDefaultSharedPreferences(getApplication<Application>())), mScheduleDao)
     }
 }
