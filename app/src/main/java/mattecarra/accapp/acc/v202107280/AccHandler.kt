@@ -12,6 +12,7 @@ import mattecarra.accapp.models.AccConfig
 import mattecarra.accapp.models.AccState
 import mattecarra.accapp.models.BatteryInfo
 import mattecarra.accapp.utils.LogExt
+import mattecarra.accapp.utils.shQuoteSingle
 import java.io.IOException
 import java.util.regex.Pattern
 
@@ -390,10 +391,6 @@ open class AccHandler(override val version: Int) : AccInterface {
     private fun switchTestPassed(code: Int, out: List<String>): Boolean =
         code == 0 || code == 15 || out.any { it.contains("Switch works", ignoreCase = true) }
 
-    /** POSIX single-quoting: everything inside is literal, and an embedded ' is closed,
-     *  escaped and reopened. The only safe way to hand user text to a root shell. */
-    private fun shQuoteSingle(v: String): String = "'" + v.replace("'", "'\\''") + "'"
-
     override suspend fun testChargingSwitch(chargingSwitch: String?): Int = withContext(Dispatchers.IO) {
         try {
             // Hard-bound the test (see ensureDaemonRunning): it stops the daemon
@@ -427,8 +424,13 @@ open class AccHandler(override val version: Int) : AccInterface {
         return !sw.endsWith(" --")
     }
 
+    // ACC's prioritize_batt_idle_mode is tri-state (true / false = no preference / no = prefer non-idle);
+    // the Boolean model folds false and no together, so the last loaded raw value is written back when off.
+    @Volatile private var loadedIdleRaw: String? = null
+
     override fun isPrioritizeBatteryIdleMode(config: String): Boolean {
         val v = PRIORITIZE_BATTERY_IDLE.find(config)?.destructured?.component1()?.trim()
+        loadedIdleRaw = v
         return v == null || v == "true"
     }
 
@@ -592,7 +594,7 @@ open class AccHandler(override val version: Int) : AccInterface {
     // Off must send ACC's tri-state "no" (actively prefer clean on/off switches), not
     // "false" (no preference) — with "false", auto-select can still grab a flicker-prone
     // idle switch on Pixel/Tensor and the limit cycles on/off.
-    override fun getUpdatePrioritizeBatteryIdleModeCommand(enabled: Boolean): String = "/dev/.vr25/acc/acca --set prioritize_batt_idle_mode=${if (enabled) "true" else "no"}"
+    override fun getUpdatePrioritizeBatteryIdleModeCommand(enabled: Boolean): String = "/dev/.vr25/acc/acca --set prioritize_batt_idle_mode=${if (enabled) "true" else loadedIdleRaw?.takeIf { it == "false" || it == "no" } ?: "no"}"
 
     override fun getAddChargingSwitchCommand(switch: String): String = getUpdateAccChargingSwitchCommand(switch, false)
 }

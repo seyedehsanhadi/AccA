@@ -80,7 +80,6 @@
     <string name="profiles_text_view">Προφίλ (πατήστε παρατεταμένα για τροποποίηση/διαγραφή):</string>
     <string name="restart">Επανεκκίνηση</string>
     <string name="invalid_chars">Το όνομα του προφίλ περιέχει μη έγκυρους χαρακτήρες</string>
-    <string name="recurrent_schedule">Εκτέλεση μόνο μία φορά</string>
     <string name="execution_time">Χρόνος εκτέλεσης</string>
     <string name="new_config">Νέα ειδική παράμετρος</string>
     <string name="voltage_control_file">Αρχείο ελέγχου τάσης:</string>

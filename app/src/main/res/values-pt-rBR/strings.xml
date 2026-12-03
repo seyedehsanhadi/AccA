@@ -82,7 +82,6 @@
     <string name="profiles_text_view">Perfis (toque longo para editar/excluir):</string>
     <string name="restart">Reiniciar</string>
     <string name="invalid_chars">O nome do perfil possui caracteres inválidos</string>
-    <string name="recurrent_schedule">Rodar somente uma vez</string>
     <string name="execution_time">Tempo de execução</string>
     <string name="new_config">Nova configuração personalizada</string>
     <string name="voltage_control_file">Arquivo de controle de tensão:</string>

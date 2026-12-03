@@ -1,7 +1,7 @@
 #!/bin/sh
 set -u
 cd "$(dirname "$0")/.."
-RAW=app/src/main/res/raw/djs_bundle
+RAW=${DJS_BUNDLE:-app/src/main/res/raw/djs_bundle}
 PASS=0; FAIL=0
 ok() { PASS=$((PASS+1)); echo "ok  $1"; }
 bad() { FAIL=$((FAIL+1)); echo "FAIL $1"; }
@@ -22,15 +22,15 @@ chmod +x "$R/bin/start-stop-daemon"
 export PATH="$R/bin:$PATH"
 
 timed_block() {
-  sed -n '/if \[ ! -f \$script \] && grep -q "^\$time " \$config; then/,/^  fi$/p' "$DJS" | sed '1s/^if /if true \&\& /'
+  sed -n '/if \[ ! -f \$script \] && grep -q "^\$t " \$config; then/,/^ *fi$/p' "$DJS" | sed '1s/^ *if /if true \&\& /'
 }
 boot_block() {
   sed -n '/^if \[ ! -f \$tmpDir\/djsd-boot.sh \]; then$/,/^fi$/p' "$DJS"
 }
 
 run_timed() {
-  tmpDir="$R/tmp"; config="$R/config.txt"; time="$1"
-  script=$tmpDir/djsd-${time}.sh
+  tmpDir="$R/tmp"; config="$R/config.txt"; t="$1"
+  script=$tmpDir/djsd-${t}.sh
   rm -f "$script"
   eval "$(timed_block)"
 }

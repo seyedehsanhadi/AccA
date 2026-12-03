@@ -95,7 +95,6 @@
     <string name="profiles_text_view">Profiller (silmek/düzenlemek için uzun basın):</string>
     <string name="restart">Yeniden Başlat</string>
     <string name="invalid_chars">Profil adı geçersiz karakterler içeriyor</string>
-    <string name="recurrent_schedule">Yalnızca bir kez çalıştır</string>
     <string name="execution_time">Çalıştırma zamanı</string>
     <string name="new_config">Yeni kişisel konfigürasyon</string>
     <string name="enable_voltage_limit">Özel şarj voltajı sınırı</string>

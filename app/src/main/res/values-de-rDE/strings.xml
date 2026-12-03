@@ -101,7 +101,6 @@
     <string name="profiles_text_view">Profile (lange drücken zum Bearbeiten/Löschen):</string>
     <string name="restart">Neustart</string>
     <string name="invalid_chars">Der Profilname enthält ungültige Zeichen</string>
-    <string name="recurrent_schedule">Nur einmal ausführen</string>
     <string name="execution_time">Ausführungszeit</string>
     <string name="new_config">Neue benutzerdefinierte Konfiguration</string>
     <string name="new_script">Neues Skript</string>

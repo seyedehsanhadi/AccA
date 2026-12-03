@@ -684,6 +684,15 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
         // enabled, stops it if not). Read-only feature; no-op when the toggle is off.
         mattecarra.accapp.services.ChargeMeterService.sync(this)
 
+        val notifPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        val postNotif = "android.permission.POST_NOTIFICATIONS"
+        if (Build.VERSION.SDK_INT >= 33 && notifPrefs.getBoolean(Constants.UPDATE_NOTIFICATIONS, true) &&
+            !notifPrefs.getBoolean("notif_perm_asked", false) &&
+            androidx.core.content.ContextCompat.checkSelfPermission(this, postNotif) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notifPrefs.edit().putBoolean("notif_perm_asked", true).apply()
+            try { requestPermissions(arrayOf(postNotif), 4713) } catch (_: Exception) {}
+        }
+
         //--------------------------------------------------
 
         binding = ActivityMainBinding.inflate(layoutInflater)
@@ -758,6 +767,7 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                     if (data != null) {
                         val accConfig: AccConfig =
                             data.getSerializableExtra(Constants.ACC_CONFIG_KEY) as? AccConfig ?: return
+                        val enables = (data.getSerializableExtra(Constants.PROFILE_CONFIG_KEY) as? AccaProfile)?.pEnables ?: ProfileEnables()
                         val profileNameRegex = """^[^\\/:*?"<>|]+${'$'}""".toRegex()
                         MaterialDialog(this)
                             .show {
@@ -765,7 +775,7 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                                 message(R.string.dialog_profile_name_message)
                                 input(waitForPositiveButton = false) { dialog, charSequence ->
                                     val inputField = dialog.getInputField()
-                                    val isValid = profileNameRegex.matches(charSequence)
+                                    val isValid = profileNameRegex.matches(charSequence) && charSequence.isNotBlank()
 
                                     inputField.error =
                                         if (isValid) null else getString(R.string.invalid_chars)
@@ -775,7 +785,7 @@ class MainActivity : ScopedAppActivity(), BottomNavigationView.OnNavigationItemS
                                     val profileName = dialog.getInputField().text.toString()
                                     // Add Profile to Database via ViewModel function
                                     val profile =
-                                        AccaProfile(0, profileName, accConfig, ProfileEnables())
+                                        AccaProfile(0, profileName, accConfig, enables)
                                     _profilesViewModel.insertProfile(profile)
                                 }
                                 negativeButton(android.R.string.cancel)

@@ -24,6 +24,9 @@ import androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_SWIPE
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.afollestad.materialdialogs.MaterialDialog
+import com.afollestad.materialdialogs.WhichButton
+import com.afollestad.materialdialogs.actions.setActionButtonEnabled
+import com.afollestad.materialdialogs.input.getInputField
 import com.afollestad.materialdialogs.input.input
 import kotlinx.coroutines.launch
 import com.google.android.material.snackbar.Snackbar
@@ -288,6 +291,7 @@ class ProfilesFragment : ScopedFragment(),
         // this screen exists, and it would cost every user two taps to protect against a rare
         // accident. So keep the single tap and make the accident cost nothing -- snapshot the live
         // config first, then offer UNDO for as long as the snackbar is up.
+        val previousProfileId = mPrefs?.let { ProfileUtils.getCurrentProfile(it) } ?: -1
         launch {
             val previous = try { Acc.instance.readConfig() } catch (e: Exception) {
                 LogExt().d(javaClass.simpleName, "could not snapshot the live config for undo: $e")
@@ -329,6 +333,8 @@ class ProfilesFragment : ScopedFragment(),
                 bar.setAction(R.string.undo) {
                     this@ProfilesFragment.launch {
                         mSharedViewModel.updateAccConfig(previous)
+                        if (previousProfileId == -1) mSharedViewModel.clearCurrentSelectedProfile()
+                        else mSharedViewModel.setCurrentSelectedProfile(previousProfileId)
                         mContext.sendBroadcast(Intent(mContext, BatteryInfoWidget::class.java)
                             .setAction(WIDGET_ALL_UPDATE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         Toast.makeText(mContext,
@@ -356,23 +362,30 @@ class ProfilesFragment : ScopedFragment(),
     override fun renameProfile(profile: AccaProfile)
     {
         // Rename the selected profile (2nd option).
+        val profileNameRegex = """^[^\\/:*?"<>|]+${'$'}""".toRegex()
         MaterialDialog(mContext).show {
                 title(R.string.profile_name)
                 message(R.string.dialog_profile_name_message)
-                input(prefill = profile.profileName) { _, charSequence ->
-                    // Set profile name
-                    profile.profileName = charSequence.toString()
-                    // Update the profile in the DB
+                input(prefill = profile.profileName, waitForPositiveButton = false) { dialog, charSequence ->
+                    val isValid = profileNameRegex.matches(charSequence) && charSequence.isNotBlank()
+                    dialog.getInputField().error = if (isValid) null else getString(R.string.invalid_chars)
+                    dialog.setActionButtonEnabled(WhichButton.POSITIVE, isValid)
+                }
+                positiveButton(R.string.save) { dialog ->
+                    profile.profileName = dialog.getInputField().text.toString()
                     mProfilesViewModel.updateProfile(profile)
                 }
-                positiveButton(R.string.save)
                 negativeButton(android.R.string.cancel)
             }
     }
 
     override fun deleteProfile(profile: AccaProfile)
     {
-        // Delete the selected profile (3rd option).
-        mProfilesViewModel.deleteProfile(profile)
+        MaterialDialog(mContext).show {
+            title(R.string.profile_option_delete)
+            message(text = getString(R.string.delete_profile_confirm, profile.profileName))
+            positiveButton(R.string.delete) { mProfilesViewModel.deleteProfile(profile) }
+            negativeButton(android.R.string.cancel)
+        }
     }
 }

@@ -1,7 +1,7 @@
 #!/system/bin/sh
 
 # AMPS - Adaptive Multi-device Probe & Selector.
-V=7.3.15
+V=7.3.16
 #SQ#
 # Motorola's MMI MediaTek driver exposes CURRENT_MAX as a write-only disable flag.
 # Other MediaTek drivers expose a numeric current limit at the same supply names.
@@ -2378,10 +2378,24 @@ gate(){
     done
   fi
   if ! plugged; then
-    log "  ! charger OFFLINE -- waiting up to 30s for re-plug..."
-    gi=0; while [ "$gi" -lt 30 ]; do sleep 2; gi=$((gi+2)); plugged && break; done
+    gw=30; _ldp="${LASTW_P:-}"
+    if [ -n "$_ldp" ]; then
+      log "  ! the charger went offline right after testing $LASTW_L"
+      log "  >>> PUT THE CHARGER BACK: lift the phone off the wireless pad and set it down again, or unplug and replug the cable (waiting up to 60s)..."
+      gw=60
+    else
+      log "  ! charger OFFLINE -- waiting up to 30s for re-plug..."
+    fi
+    LASTW_P=
+    gi=0; while [ "$gi" -lt "$gw" ]; do sleep 2; gi=$((gi+2)); plugged && break; done
     plugged || { warn "charger unplugged mid-run -- remaining live tests skipped"; SKIPALL=1; return 1; }
+    if [ -n "$_ldp" ]; then
+      printf '%s\n' "$_ldp" >> "$BK/dead" 2>/dev/null
+      LINKDROP="${LINKDROP:+$LINKDROP }$_ldp"
+      log "  -> $LASTW_L drops the charger link (a wireless pad stops), so it is not usable and is not tested again"
+    fi
   fi
+  LASTW_P=
   if ! reset_native_verify; then
     GATE_HARDFAILS=$(( ${GATE_HARDFAILS:-0} + 1 ))
     log "  [gate] native charging did not return after a full reset (a prior switch hard-latched, #$GATE_HARDFAILS)"
@@ -2594,6 +2608,7 @@ test_switch(){
   snap_add "$p"
   printf '%s|%s\n' "$p" "$offv" >> "$BK/tested"
   _obs_bc="$(med_cur)"; _obs_bv="$(vmv)"
+  LASTW_P="$p"; LASTW_L="$lbl"; LIVE_N=$(( ${LIVE_N:-0} + 1 ))
   wr "$p" "$offv" || { bl_has "$p" || { log "  [write-fail] $lbl"; printf '%s\n' "$p" >> "$BK/dead" 2>/dev/null; }; return; }
   case "$offv" in
     ''|*[!0-9]*) :;;
@@ -3069,6 +3084,7 @@ if [ "$ACTIVE" = 1 ] && [ "${UNKNOWN:-0}" != 1 ]; then
         esac
         printf '%s\t%s\n' "$f" "$_gv" >> "$BK/grp.tsv"
       done
+      LASTW_P=pixel-group; LASTW_L=pixel-group
       for f in $GP; do wr "$f" 0; done
       hold_probe; ghit=0
       if [ "$SAMP_LAST" = 0 ] && [ "$SAMP_N" -lt 3 ]; then
@@ -3084,7 +3100,7 @@ if [ "$ACTIVE" = 1 ] && [ "${UNKNOWN:-0}" != 1 ]; then
       [ "$ghit" = 1 ] && resume_check "pixel-group($gn paths)" || sleep 1
     fi
   fi
-  cz=0
+  cz=0; _lz=${LIVE_N:-0}
   for d in $PSY/*; do
     [ "$cz" -ge "$MAX_CURR" ] && break
     dn="${d##*/}"
@@ -3099,7 +3115,7 @@ if [ "$ACTIVE" = 1 ] && [ "${UNKNOWN:-0}" != 1 ]; then
       cz=$((cz+1))
     done
   done
-  log "  -> tested $cz battery-FCC current cut(s) (input-side current limits skipped: 0 can mean 'unlimited' on some kernels)"
+  log "  -> tested $(( ${LIVE_N:-0} - _lz )) of $cz battery-FCC current cut(s) (input-side current limits skipped: 0 can mean 'unlimited' on some kernels)"
   if ex "$PSY/battery/charge_control_limit" && ex "$PSY/battery/charge_control_limit_max" && ! over; then
     cclnow="$(read1 "$PSY/battery/charge_control_limit")"; cclmax="$(read1 "$PSY/battery/charge_control_limit_max")"
     case "$cclmax" in ''|*[!0-9]*) :;; *) if [ "$cclmax" -gt 0 ] 2>/dev/null && [ "$cclmax" != "$cclnow" ]; then
@@ -3114,7 +3130,7 @@ if [ "$ACTIVE" = 1 ] && [ "${MODE:-quick}" = complete ] && [ "${UNKNOWN:-0}" != 
   if [ -n "$_chsw" ]; then
     log ""; stop_check; acc_hold_off
     log "==== LAYER 4c - ACC's own auto-detected switches (complete: test every one ACC knows) ===="
-    _ac=0
+    _ac=0; _la=${LIVE_N:-0}
     while IFS= read -r _cl; do
       over && { log "  [deadline] stop ACC-list tests"; break; }
       [ "$_ac" -ge "$MAX_NEW" ] && { log "  [cap] reached"; break; }
@@ -3132,6 +3148,7 @@ if [ "$ACTIVE" = 1 ] && [ "${MODE:-quick}" = complete ] && [ "${UNKNOWN:-0}" != 
           _gi=$(( _gi + 3 ))
         done
         if [ "$_gok" = 1 ] && gate; then
+          LASTW_P=acc-group; LASTW_L=acc-group; LIVE_N=$(( ${LIVE_N:-0} + 1 ))
           _gn=0
           _gi=1
           while [ "$_gi" -le "$#" ]; do
@@ -3171,7 +3188,7 @@ if [ "$ACTIVE" = 1 ] && [ "${MODE:-quick}" = complete ] && [ "${UNKNOWN:-0}" != 
       test_switch "[ACC] $_cp=$_cof" "$_cp" "$_con" "$_cof"
       _ac=$((_ac+1))
     done < "$_chsw"
-    log "  -> tested $_ac switch(es) from ACC's own detected list (not already covered above)"
+    log "  -> tested $(( ${LIVE_N:-0} - _la )) of $_ac switch(es) from ACC's own detected list (not already covered above)"
   fi
 fi
 
@@ -3884,8 +3901,8 @@ fi
 log ""
 log "==== ACC CROSS-CHECK (tester findings vs ACC's own history) ===="
 if [ -n "$ACCV" ]; then
-  rbn="${RECO_LBL##*/}"; rbn="${rbn%% *}"; rbn="${rbn%%=*}"
-  if [ -n "$rbn" ] && case " $ACC_IDLE $ACC_DRAIN " in *"$rbn"*) true;; *) false;; esac; then
+  rbn="${RECO_LBL%% *}"; rbn="${rbn%%=*}"; rbn="${rbn#$PSY/}"
+  if [ -n "$rbn" ] && case " $ACC_IDLE $ACC_DRAIN " in *" $rbn "*|*" $PSY/$rbn "*) true;; *) false;; esac; then
     log "  DOUBLE-CONFIRMED: ACC's own working-switches log already lists '$rbn' as working -> highest confidence."
   elif [ -n "$ACC_IDLE$ACC_DRAIN" ]; then
     log "  ACC previously found working: idle=[${ACC_IDLE:-none}] drain=[${ACC_DRAIN:-none}]"
@@ -3958,7 +3975,8 @@ log "SENSOR=${CURF:-none}"
 log "UNITS=$UNIT SIGN=$CHGDIR CONF=$SIGN_CONF SRC=$POL_SRC MODE_DEP=${SIGN_MODE_DEP:-0} BASE=$RAW"
 log "SYSFS_STATUS=$ST ANDROID_STATUS=${AST:-na}"
 log "BATT_TEMP=$(batt_temp) (0.1C units)  CAPACITY=${CAP}% (end $(rd $BATT/capacity | sed -n '1p' | pclean)%)"
-log "IDLE_MODE=$([ -n "$BYPASS" ] && echo yes || echo no)   (bypass / battery-idle charging support)"
+log "IDLE_MODE=$([ -n "$BYPASS" ] && echo yes || { [ "$SKIPALL" = 1 ] && echo unknown || echo no; })   (bypass / battery-idle charging support)"
+log "LINKDROP=${LINKDROP:-}"
 log "REKICK=$REKICK${REKICK_KIND:+ ($REKICK_KIND)}${REKICK_NODES:+ [$REKICK_NODES]}"
 log "ACTIVE=$ACTIVE SKIPALL=$SKIPALL"
 log "CUR_USABLE=$CUR_USABLE CUR_FROZEN=$CUR_FROZEN BLIND=$BLINDV PROOF=$PROOF"

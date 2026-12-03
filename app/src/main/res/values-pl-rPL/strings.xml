@@ -97,7 +97,6 @@
     <string name="profiles_text_view">Profile (przytrzymaj, aby edytować/usunąć):</string>
     <string name="restart">Uruchom ponownie</string>
     <string name="invalid_chars">Nazwa profilu zawiera niedozwolone znaki</string>
-    <string name="recurrent_schedule">Uruchom tylko raz</string>
     <string name="execution_time">Czas wykonania</string>
     <string name="new_config">Nowa niestandardowa konfiguracja</string>
     <string name="enable_voltage_limit">Włącz limit napięcia ładowania</string>

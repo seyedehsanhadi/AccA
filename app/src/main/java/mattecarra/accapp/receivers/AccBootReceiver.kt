@@ -36,7 +36,7 @@ class AccBootReceiver: BroadcastReceiver() {
                 try {
                     if (Shell.rootAccess()) {
                         Shell.su("[ -e /dev/.vr25/acc/acca ] || { [ -f /data/adb/vr25/acc/service.sh ] && sh /data/adb/vr25/acc/service.sh; } || true").exec()
-                        Shell.su("[ -f /dev/.vr25/djs/djsc ] || { [ -f /data/adb/vr25/djs/service.sh ] && sh /data/adb/vr25/djs/service.sh; } || true").exec()
+                        Shell.su("pgrep -f /djs.sh > /dev/null || { [ -f /data/adb/vr25/djs/service.sh ] && sh /data/adb/vr25/djs/service.sh; } || true").exec()
                     }
                 } catch (e: Exception) {
                     Log.e(LOG_TAG, "locked-boot init failed: $e")

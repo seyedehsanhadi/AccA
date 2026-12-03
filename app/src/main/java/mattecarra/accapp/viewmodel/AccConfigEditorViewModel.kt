@@ -5,7 +5,6 @@ import androidx.lifecycle.*
 import mattecarra.accapp.models.AccConfig
 import mattecarra.accapp.models.AccaProfile
 import mattecarra.accapp.models.ProfileEnables
-import org.apache.commons.collections4.queue.CircularFifoQueue
 
 class AccConfigEditorViewModelFactory(val application: Application, val accaProfile: AccaProfile) : ViewModelProvider.Factory
 {
@@ -17,7 +16,7 @@ class AccConfigEditorViewModelFactory(val application: Application, val accaProf
 class AccConfigEditorViewModel(application: Application, private val _profile: AccaProfile): AndroidViewModel(application)
 {
     var unsavedChanges = false
-    private val profileHistory = CircularFifoQueue<AccaProfile>(10)
+    private val profileHistory = ArrayDeque<AccaProfile>()
     val undoOperationAvailableLiveData = MutableLiveData(false)
 
     var profile: AccaProfile
@@ -234,13 +233,14 @@ class AccConfigEditorViewModel(application: Application, private val _profile: A
 
     private fun addToHistory(conf: AccaProfile)
     {
-        profileHistory.add(conf)
+        profileHistory.addLast(conf)
+        if (profileHistory.size > 10) profileHistory.removeFirst()
         undoOperationAvailableLiveData.value = true
     }
 
     fun undoLastConfigOperation()
     {
-        profileHistory.poll()?.let { updateProfileLiveData(it) }
+        profileHistory.removeLastOrNull()?.let { updateProfileLiveData(it) }
         undoOperationAvailableLiveData.value = profileHistory.isNotEmpty()
     }
 

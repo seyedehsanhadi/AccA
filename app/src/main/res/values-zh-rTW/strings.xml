@@ -96,7 +96,6 @@
     <string name="profiles_text_view">設定檔 (長按編輯/刪除):</string>
     <string name="restart">重新啟用</string>
     <string name="invalid_chars">設定檔名稱中包含無效字符</string>
-    <string name="recurrent_schedule">僅運行一次</string>
     <string name="execution_time">執行時間</string>
     <string name="new_config">新增自訂設定</string>
     <string name="enable_voltage_limit">自定義充電電壓限制</string>

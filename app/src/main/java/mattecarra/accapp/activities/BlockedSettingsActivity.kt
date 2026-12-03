@@ -1,6 +1,7 @@
 package mattecarra.accapp.activities
 
 import android.os.Bundle
+import mattecarra.accapp.utils.shQuoteSingle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -219,7 +220,7 @@ class BlockedSettingsActivity : AppCompatActivity(), CoroutineScope {
         // exit 0 even when the write did not land (read-only or full /data), so isSuccess would
         // report "Added" over a list that never gained the entry.
         val ok = withContext(Dispatchers.IO) {
-            Shell.su("sh $ENGINE --blacklist add '$node'").exec()
+            Shell.su("sh $ENGINE --blacklist add ${shQuoteSingle(node)}").exec()
             readBlocked().any { it.node == node }
         }
         toast(if (ok) R.string.blocked_added else R.string.blocked_add_failed)
@@ -240,10 +241,10 @@ class BlockedSettingsActivity : AppCompatActivity(), CoroutineScope {
                     // Replace, not append: remove the old entry only after the new one lands, so a
                     // failure halfway cannot leave the node unblocked.
                     val ok = withContext(Dispatchers.IO) {
-                        Shell.su("sh $ENGINE --blacklist add '$node'").exec()
+                        Shell.su("sh $ENGINE --blacklist add ${shQuoteSingle(node)}").exec()
                         val added = readBlocked().any { it.node == node }
                         if (added) {
-                            Shell.su("sh $ENGINE --blacklist rm '${item.node}'").exec()
+                            Shell.su("sh $ENGINE --blacklist rm ${shQuoteSingle(item.node)}").exec()
                             readBlocked().none { it.node == item.node }
                         } else false
                     }
@@ -287,10 +288,10 @@ class BlockedSettingsActivity : AppCompatActivity(), CoroutineScope {
         // "removed" and exited 0 while the row stayed blocked, with no way to clear it from here.
         if (!item.editable) {
             Shell.su("f=$DATA_DIR/.probe-blacklist; [ -f \"\$f\" ] || exit 1; " +
-                     "grep -v \"^${item.node} \" \"\$f\" > \"\$f.t\" 2>/dev/null || :; " +
+                     "grep -v ${shQuoteSingle("^${item.node} ")} \"\$f\" > \"\$f.t\" 2>/dev/null || :; " +
                      "mv -f \"\$f.t\" \"\$f\" 2>/dev/null; sync").exec()
         } else {
-            Shell.su("sh $ENGINE --blacklist rm '${item.node}'").exec()
+            Shell.su("sh $ENGINE --blacklist rm ${shQuoteSingle(item.node)}").exec()
         }
         // Confirm against the list itself. The engine's `--blacklist` arm ends in `exit 0` on
         // paths that changed nothing, so isSuccess is not evidence the node was unblocked, and

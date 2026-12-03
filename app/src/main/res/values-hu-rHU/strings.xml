@@ -85,7 +85,6 @@
     <string name="profile_tile_label">%1$s profil</string>
     <string name="profiles_text_view">Profilok (hosszan nyomásra törlés/szerkesztés):</string>
     <string name="restart">Újraindítás</string>
-    <string name="recurrent_schedule">Csak egyszer fusson</string>
     <string name="execution_time">Végrehajtás ideje</string>
     <string name="voltage_max">Max feszültség (millivolt):</string>
     <string name="disabled">Kikapcsolva</string>

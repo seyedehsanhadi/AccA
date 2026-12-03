@@ -94,7 +94,6 @@
     <string name="profiles_text_view">Профілі (довге натискання для редагування/видалення):</string>
     <string name="restart">Перезапуск</string>
     <string name="invalid_chars">Ім\'я профілю містить неприпустимі символи</string>
-    <string name="recurrent_schedule">Запустити один раз</string>
     <string name="execution_time">Час виконання</string>
     <string name="new_config">Нова конфігурація</string>
     <string name="enable_voltage_limit">Обмеження напруги зарядки</string>

@@ -91,7 +91,6 @@ Tiến trình nền DJS sẽ được bắt đầu khi khởi động cùng vớ
     <string name="profiles_text_view">Hồ sơ (nhấn và giữ để chỉnh sửa / xóa):</string>
     <string name="restart">Khởi động lại</string>
     <string name="invalid_chars">Tên hồ sơ chứa các ký tự không hợp lệ</string>
-    <string name="recurrent_schedule">Chỉ chạy một lần</string>
     <string name="execution_time">Thời gian thực hiện</string>
     <string name="new_config">Cấu hình tùy chỉnh mới</string>
     <string name="enable_voltage_limit">Thay đổi giới hạn điện áp sạc</string>

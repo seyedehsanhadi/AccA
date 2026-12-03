@@ -96,7 +96,6 @@
     <string name="profiles_text_view">Profils (appui long pour modifier/supprimer) :</string>
     <string name="restart">Redémarrer</string>
     <string name="invalid_chars">Le nom du profil contient des caractères invalides</string>
-    <string name="recurrent_schedule">Exécuter une seule fois</string>
     <string name="execution_time">Temps d\'exécution</string>
     <string name="new_config">Nouvelle configuration personnalisée</string>
     <string name="enable_voltage_limit">Limite de tension de charge personnalisée</string>

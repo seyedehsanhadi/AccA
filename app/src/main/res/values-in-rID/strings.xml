@@ -98,7 +98,6 @@ atau --> github.com/seyedehsanhadi/AccA/issues.    </string>
     <string name="profiles_text_view">Profil (tekan lama untuk mengedit/menghapus):</string>
     <string name="restart">Mengulang kembali</string>
     <string name="invalid_chars">Nama profil berisi karakter yang tidak valid</string>
-    <string name="recurrent_schedule">Jalankan hanya sekali</string>
     <string name="execution_time">Waktu eksekusi</string>
     <string name="new_config">Konfigurasi khusus baru</string>
     <string name="enable_voltage_limit">Memilih ambang batas tegangan pengisian daya</string>

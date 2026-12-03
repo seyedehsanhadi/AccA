@@ -2,6 +2,33 @@
 
 Notable changes to this fork. Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version numbers match the app's own versionName.
 
+## 2.0.1-rc25 (241)
+
+Pairs with ACC v2025.5.18-6.5.1-rc26. Install both. Bundles AMPS v7.3.16, byte-identical to the module's copy; AMPS changes are listed in ACC's changelog.
+
+Fixed
+- The config editor no longer crashes when you tap the charging switch while your settings are still loading.
+- Charging switch and blocked-setting paths are passed to the shell safely quoted, so a path with spaces or quotes cannot break the command.
+- Reading the config retries once when ACC's helper is not ready yet, instead of failing.
+- The battery is found whether the phone names it "Battery" or "battery".
+- A charger counts as connected only when its USB or wireless supply is both present and online. A USB-C partner counts only after ACC confirmed that rule works on the phone.
+- DJS (the scheduler) is never started twice: AccA checks that it is not already running, at boot and before starting it.
+- "Restore defaults" in the config editor uses ACC's own defaults and says so if it cannot read them.
+
+Improved
+- Schedules follow their profile: editing a profile updates the schedules made from it, and the dashboard names the profile a schedule applied.
+- Deleting a profile asks for confirmation, Undo puts the previous profile back, and a new name is checked before it is saved.
+- Scripts are syntax-checked before they run.
+- On Android 13 and newer, AccA asks for the notification permission when update notifications or the status bar meter need it.
+- The bundled DJS is updated.
+
+Added
+- The cool-down picker has an Off position.
+- Settings: "Fast-charge guard" (`acc --fcguard`), "Fast-charge headroom preset" (`acc --cdthr-preset`, shown only on phones with the OPPO/OnePlus charger cool-down node) and "State refresh interval" (`acca -s ui_refresh=N`).
+
+Removed
+- The voltage float toggle, together with the experiment ACC removed.
+
 ## 2.0.1-rc24 (229)
 
 Folds the rc24 changes into one release. Pairs with ACC v2025.5.18-6.5.1-rc25. Install both. Bundles AMPS v7.3.3, byte-identical to the module's copy.

@@ -186,6 +186,8 @@ class AccConfigEditorActivity : ScopedAppActivity(),
             // No config supplied: must read it via root, which is a blocking shell
             // call -> NEVER run it on the main thread (ANR). Read on IO, then
             // populate the UI back on Main. Keep the activity responsive meanwhile.
+            // Hidden until finishSetup: its onClick handlers need viewModel (sweet crash, 11-29).
+            content.root.visibility = View.INVISIBLE
             launch {
                 val readConfig = withContext(Dispatchers.IO)
                 {
@@ -226,6 +228,7 @@ class AccConfigEditorActivity : ScopedAppActivity(),
             .get(AccConfigEditorViewModel::class.java)
 
         initUi()
+        content.root.visibility = View.VISIBLE
 
         // Snapshot the enable states AFTER initUi (which derives them from the loaded config) so
         // recomputeDirty() can tell a real change from a transient toggle that was reverted.
@@ -962,7 +965,12 @@ class AccConfigEditorActivity : ScopedAppActivity(),
         when (item.itemId)
         {
             R.id.action_save -> returnResults()
-            R.id.action_restore -> viewModel.profile.accConfig = initConfig.copy()
+            R.id.action_restore -> launch {
+                val defaults = try { Acc.instance.readDefaultConfig() } catch (ex: Exception) { ex.printStackTrace(); null }
+                if (isFinishing || isActivityDestroyed) return@launch
+                if (defaults == null) Toast.makeText(this@AccConfigEditorActivity, R.string.restore_defaults_failed, Toast.LENGTH_LONG).show()
+                else viewModel.profile = viewModel.profile.copy(accConfig = defaults)
+            }
             R.id.action_undo -> viewModel.undoLastConfigOperation()
             android.R.id.home -> { onBackPressed(); return true }
         }

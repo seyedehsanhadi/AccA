@@ -326,6 +326,16 @@ class SettingsFragment : PreferenceFragmentCompat(), CoroutineScope {
             }
             true
         }
+        findPreference<CheckBoxPreference>("update_notifications")?.setOnPreferenceChangeListener { _, v ->
+            val postNotif = "android.permission.POST_NOTIFICATIONS"
+            context?.let { ctx ->
+                if (v as Boolean && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(ctx, postNotif) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    try { requestPermissions(arrayOf(postNotif), 4713) } catch (_: Exception) {}
+                }
+            }
+            true
+        }
         val meterResync = Preference.OnPreferenceChangeListener { _, _ ->
             context?.let { ctx -> view?.post { mattecarra.accapp.services.ChargeMeterService.sync(ctx) } }
             true

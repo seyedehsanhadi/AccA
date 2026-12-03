@@ -92,7 +92,6 @@
     <string name="profiles_text_view">プロファイル (長押しで編集/削除):</string>
     <string name="restart">再起動</string>
     <string name="invalid_chars">プロファイル名に無効な文字が含まれています</string>
-    <string name="recurrent_schedule">1度だけ実行</string>
     <string name="execution_time">実行時間:</string>
     <string name="new_config">新規カスタム設定</string>
     <string name="enable_voltage_limit">カスタム充電電圧制限</string>

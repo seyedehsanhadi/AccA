@@ -97,7 +97,6 @@
     <string name="profiles_text_view">Perfiles (dejar pulsado para editar/borrar):</string>
     <string name="restart">Reiniciar</string>
     <string name="invalid_chars">El nombre del perfil contiene caracteres no válidos</string>
-    <string name="recurrent_schedule">Ejecutar sólo una vez</string>
     <string name="execution_time">Tiempo de ejecución</string>
     <string name="new_config">Nueva configuración personalizada</string>
     <string name="enable_voltage_limit">Límite de voltaje de carga personalizado</string>

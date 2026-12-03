@@ -97,7 +97,6 @@
     <string name="profiles_text_view">Profielen (lang indrukken om te bewerken/verwijderen):</string>
     <string name="restart">Herstart</string>
     <string name="invalid_chars">De profielnaam bevat ongeldige tekens</string>
-    <string name="recurrent_schedule">Start slechts één keer</string>
     <string name="execution_time">Uitvoeringstijd</string>
     <string name="new_config">Nieuwe aangepaste configuratie</string>
     <string name="enable_voltage_limit">Aangepaste spanningslimiet bij opladen</string>

@@ -15,7 +15,7 @@
     <string name="deep_diagnostic">Report a problem</string>
     <string name="deep_diagnostic_running">Collecting diagnostics… (observe-only, up to ~1 min)</string>
     <string name="report_dialog_title">Report a problem</string>
-    <string name="report_dialog_message">Quick fixes almost everything — charging not stopping at your limit, wrong level, or the app misbehaving. It gathers your charge settings and logs.\n\nFull is only for a stubborn bug we ask you to capture.\n\nIt only reads your charging setup, ACC\'s own logs, and this app.</string>
+    <string name="report_dialog_message">Quick is enough for almost every problem: charging not stopping at your limit, a wrong level, or the app misbehaving. It gathers your charge settings and logs.\n\nFull is only for a stubborn bug we ask you to capture.\n\nIt reads your charging setup, ACC\'s own logs, kernel and system messages, and this app. Full also reads all device properties and every app\'s permission denials.</string>
     <string name="report_quick">Quick</string>
     <string name="report_full">Full</string>
     <string name="report_ready_title">Report ready</string>
@@ -135,7 +135,7 @@
     <string name="get_acc">Get ACC</string>
     <string name="exit">Exit</string>
     <string name="reboot">Reboot</string>
-    <string name="acc_installation_failed">Please archive and send logcat and /data/adb/acc-data/logs/ to the developers
+    <string name="acc_installation_failed">Please archive and send logcat and /data/adb/vr25/acc-data/logs/ to the developers
         at t.me/+hU1oF-BCf5hmM2Rk or github.com/seyedehsanhadi/AccA/issues/.
     </string>
     <string name="acc_installation_failed_title">ACC Installation Failed!</string>
@@ -182,7 +182,7 @@
     <string name="profiles_text_view">Profiles (long press to edit/delete):</string>
     <string name="restart">Restart</string>
     <string name="invalid_chars">The profile name contains invalid characters</string>
-    <string name="recurrent_schedule">Run only once</string>
+    <string name="delete_profile_confirm">Delete the profile \"%1$s\"? This cannot be undone.</string>
     <string name="execution_time">Execution time</string>
     <string name="new_config">New custom config</string>
     <string name="new_script">New script</string>
@@ -448,6 +448,8 @@
     </string>
 
     <string name="restore">Restore to default</string>
+    <string name="card_undo_changes">Undo changes on this card</string>
+    <string name="restore_defaults_failed">Could not read ACC\'s default settings. Nothing was changed.</string>
     <string name="undo">Undo</string>
     <string name="profile_apply_undone">Previous charging settings restored.</string>
     <string name="checking_updates">Checking for update</string>
@@ -462,7 +464,7 @@
     <string name="select_different_version">Change ACC version</string>
 
     <string name="installation_failed_non_bundled">The installation of different ACC variant failed.
-        \nPlease consider archiving and sharing /data/adb/acc-data/logs/ with the devs.
+        \nPlease consider archiving and sharing /data/adb/vr25/acc-data/logs/ with the devs.
     </string>
 
     <string name="prioritize_battery_idle">Prioritize battery idle mode</string>
@@ -729,8 +731,8 @@
     <string name="find_switch_precheck_now">Right now: battery %1$d%%.</string>
     <string name="find_switch_precheck_temp"> Temperature about %1$d°C.</string>
     <string name="find_switch_precheck_start">Start test</string>
-    <string name="find_switch_mode_quick">Quick scan  ·  faster (about 3–6 min)</string>
-    <string name="find_switch_mode_deep">Deep scan  ·  every switch, lists all (about 8–12 min)</string>
+    <string name="find_switch_mode_quick">Quick scan  ·  faster (about 2 to 5 min)</string>
+    <string name="find_switch_mode_deep">Deep scan  ·  every switch, lists all (about 5 to 15 min)</string>
     <string name="find_switch_pick_mode">Choose a scan</string>
     <string name="find_switch_status_reconnected">Still running in the background…</string>
     <string name="find_switch_status_precondition">Battery not ready</string>

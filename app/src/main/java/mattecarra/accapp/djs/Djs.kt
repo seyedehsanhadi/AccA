@@ -89,7 +89,8 @@ object Djs {
     // minute processed and fires everything in (last, now] on wake, in order. 221 adds sleep-to-
     // target: the loop sleeps until the next scheduled minute (capped 120s) instead of a fixed 20s
     // poll, so an idle phone wakes ~6x less often while still firing on time (catch-up unchanged).
-    const val bundledVersion = 202607221
+    // 202611241: the boot watchdog no longer self-disables after a late restart by AccA or a reboot right after start.
+    const val bundledVersion = 202611241
 
     /*
     * This method returns the name of the package with a compatible AccInterface
@@ -139,7 +140,7 @@ object Djs {
     fun initDjs(installationDir: File): Boolean {
         return try {
             if (isDjsInstalled(installationDir))
-                Shell.su("[ -f /dev/.vr25/djs/djsc ] || ${File(installationDir, "djs/service.sh").absolutePath}").exec().isSuccess
+                Shell.su("pgrep -f /djs.sh > /dev/null || ${File(installationDir, "djs/service.sh").absolutePath}").exec().isSuccess
             else
                 false
         } catch (e: Exception) {

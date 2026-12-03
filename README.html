@@ -1,36 +1,320 @@
 <!DOCTYPE html>
-    <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>Advanced Charging Controller App &lpar;AccA&rpar;</title>
-        
-        
-        
-    </head>
-    <body class="vscode-body vscode-light">
-        <h1 id="advanced-charging-controller-app-acca">Advanced Charging Controller App (AccA)</h1>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Advanced Charging Controller App (AccA)</title>
+</head>
+<body>
+<h1>Advanced Charging Controller App (AccA)</h1>
+<p>AccA is an Android app for rooted phones. You set charge limits, save them as profiles and schedule changes. Everything happens in normal app screens. Terminal commands still work too, for example in Termux (a free terminal app for Android).</p>
+<p>AccA controls ACC (Advanced Charging Controller). ACC is a module, an add-on installed through your root manager. It watches your battery and stops or starts charging at your limits. ACC must be installed first, because AccA does not bundle or install it.</p>
+<p>This AccA is a fork (an independently maintained copy) of the original AccA by MatteCarra and Squabbi. It works with the ACC fork from the same maintainer. The original ACC is by VR-25.</p>
+<blockquote>
+<p><strong>Before you start</strong></p>
+<p>First-time users: leave Shutdown capacity (the battery level where the phone turns itself off while not charging) above 0 (the default is 5) and use a switch from Find my charging switch.</p>
 <ul>
-<li><a href="#description">DESCRIPTION</a></li>
-<li><a href="#download">DOWNLOAD</a></li>
-<li><a href="#license">LICENSE</a></li>
-<li><a href="#localization">LOCALIZATION</a></li>
+<li>Shutdown capacity 0 turns off auto power-off. The battery can then drain too low (a deep discharge) and may become hard to recharge or boot.</li>
+<li>A drain-type switch discharges the battery to hold your limit. With shutdown 0, this risks deep discharge too.</li>
 </ul>
-<hr>
-<h2 id="description">DESCRIPTION</h2>
-<p><a href="https://github.com/seyedehsanhadi/AccA">AccA</a> is maintained and developed by <a href="https://github.com/seyedehsanhadi">Seyed Ehsan Hadi</a>. It controls this fork of <a href="https://github.com/seyedehsanhadi/acc">ACC</a> and supports DJS scheduling. Install ACC separately from this fork's releases; AccA does not bundle or install ACC.</p>
-<p>The app provides charging controls without requiring terminal commands. ACC and DJS commands remain available.</p>
-<p><strong>New in 2.0: AMPS (Find my switch).</strong> AccA bundles <a href="https://github.com/seyedehsanhadi/acc">AMPS</a>, created and developed by Seyed Ehsan Hadi, to test charging switches and recommend one that works on your phone.</p>
-<p><strong>PLEASE</strong> read acc's documentation (README) <strong>BEFORE</strong> installing AccA!
-It's available in Markdown and HTML formats from the link above.
-All <strong>disclaimers</strong> and <strong>warnings</strong> listed there apply to this project as well!</p>
-<p>Join our <a href="https://t.me/+hU1oF-BCf5hmM2Rk">Telegram group</a>!</p>
-<hr>
-<h2 id="download">DOWNLOAD</h2>
-<p><a href="https://github.com/seyedehsanhadi/AccA/releases">Download this fork's AccA releases</a>.</p>
-<hr>
-<h2 id="license">LICENSE</h2>
-<p>Copyright 2019-2021, <a href="https://github.com/MatteCarra/">MatteCarra</a>, <a href="https://github.com/Squabbi/">Squabbi</a>, <a href="https://github.com/VR-25/">VR25</a> (original projects)</p>
-<p>Copyright 2026, <a href="https://github.com/seyedehsanhadi/">Seyed Ehsan Hadi</a> (AccA fork changes and AMPS)</p>
+</blockquote>
+<h2>Contents</h2>
+<ul>
+<li><a href="#words-used-in-this-guide">Words used in this guide</a></li>
+<li><a href="#requirements">Requirements</a> and <a href="#install">Install</a></li>
+<li>Main screens</li>
+<li><a href="#dashboard">Dashboard</a></li>
+<li><a href="#profiles">Profiles</a></li>
+<li><a href="#schedules">Schedules</a></li>
+<li><a href="#config-editor">Config editor</a></li>
+<li><a href="#find-my-charging-switch">Find my charging switch</a></li>
+<li><a href="#logs-and-diagnostics">Logs and diagnostics</a></li>
+<li><a href="#quick-settings-tiles-and-widget">Quick settings tiles and widget</a></li>
+<li><a href="#scripts">Scripts</a></li>
+<li><a href="#import-and-export">Import and export</a></li>
+<li><a href="#app-settings">App settings</a></li>
+<li><a href="#advanced-most-users-never-need-this">Advanced (most users never need this)</a></li>
+<li>Troubleshooting</li>
+<li><a href="#startup-dialogs">Startup dialogs</a></li>
+<li><a href="#the-daemon-is-not-running">The daemon is not running</a></li>
+<li><a href="#settings-are-not-applying">Settings are not applying</a></li>
+<li><a href="#charging-does-not-stop-at-your-limit">Charging does not stop at your limit</a></li>
+<li><a href="#battery-not-charging-at-all">Battery not charging at all</a></li>
+<li><a href="#acc-module-not-found">"ACC module not found"</a></li>
+<li><a href="#root-access-required-or-no-root">"Root access required" or "No Root"</a></li>
+<li><a href="#schedules-do-not-run">Schedules do not run</a></li>
+<li><a href="#links">Links</a> and <a href="#license">License</a></li>
+</ul>
+<h2>Words used in this guide</h2>
+<ul>
+<li>Root: full control over your phone's system.</li>
+<li>Root manager: the app that grants root, such as Magisk or KernelSU.</li>
+<li>ACC: the module that does the charge limiting. AccA is its remote control.</li>
+<li>Daemon: ACC's small background service that enforces your limits.</li>
+<li>Profile: a saved set of charge settings.</li>
+<li>Schedule: a rule that applies a profile at a set time or on boot.</li>
+<li>DJS (Daily Job Scheduler): a small add-on that runs jobs at set times.</li>
+<li>Charging switch: the phone setting that ACC flips to stop and start charging.</li>
+<li>Drain-type switch: a charging switch that discharges the battery to hold your limit.</li>
+</ul>
+<h2>Requirements</h2>
+<p>You need a rooted Android phone and a root manager, such as Magisk or KernelSU.</p>
+<ul>
+<li>AccA version 2.0.1-rc25.</li>
+<li>Android 4.1 (API 16) or newer.</li>
+<li>Needs the ACC build it is released with (see About in the 3-dot menu).</li>
+</ul>
+<p>Read <a href="https://github.com/seyedehsanhadi/acc">ACC's README</a>. All of ACC's disclaimers and warnings apply to AccA too.</p>
+<h2>Install</h2>
+<p>Install in this order:</p>
+<ol>
+<li>Your root manager.</li>
+<li>The ACC module zip from the <a href="https://github.com/seyedehsanhadi/acc/releases">ACC releases page</a>. Install (flash) it in your root manager: Modules, then Install from storage.</li>
+<li>The AccA APK (the app's install file) from the <a href="https://github.com/seyedehsanhadi/AccA/releases">AccA releases page</a>.</li>
+<li>Open AccA and grant root.</li>
+</ol>
+<p>What you will see:</p>
+<ul>
+<li>A root prompt from your root manager. Tap Grant (the wording can differ by root manager).</li>
+<li>If ACC is missing, the "ACC module not found" screen. See <a href="#acc-module-not-found">its fix</a>.</li>
+<li>If all is well, the Dashboard says "ACC Daemon is Running". If it does not, see Troubleshooting.</li>
+</ul>
+<h2>Main screens</h2>
+<h3>Dashboard</h3>
+<p>The Dashboard shows your battery capacity, temperature and current profile. The ACC Daemon card shows "ACC Daemon is Running" or "ACC Daemon is Not Running". Use its Start or Stop button to start or stop the daemon. Restart restarts it.</p>
+<p>Stopping asks "Stop ACC daemon?". It warns that ACC will stop enforcing your charge limit until you start it again. Charging then turns back on, unless the battery is already at or above your stop level or too hot.</p>
+<p>"Charge once to #%" charges one time to a level you pick (20 to 100%). It ignores your limit, for example before a trip. Below your limit, it holds that level until you unplug. "End charge once" in the same dialog cancels it and brings your saved limit back.</p>
+<p>While charging, the Dashboard also shows the power coming from the charger.</p>
+<p>The "Find my charging switch" button opens the <a href="#find-my-charging-switch">finder</a>. "Reset battery stats" resets the battery stats and shows "Battery stats reset", or "Could not reset battery stats" if it failed.</p>
+<p>The Battery card lists Status, To battery, Temperature, Voltage and Health. Status uses these words:</p>
+<ul>
+<li>Charging: the battery is filling.</li>
+<li>Idle: plugged in, the battery is resting (held or full).</li>
+<li>Bypass: plugged in, the phone runs on the charger.</li>
+<li>Standby: unplugged.</li>
+<li>Discharging, or Draining: the battery is going down. "Draining to N%" means it is going down to your firmware limit.</li>
+</ul>
+<p>"Manual lock — protected" appears when you pinned the charging switch yourself, so ACC will not replace it. On phones with a firmware limit, the card also shows "Firmware limit: N% – M%".</p>
+<h3>Profiles</h3>
+<p>The Profiles screen lists your saved profiles. A new install has one, called Default. If you delete every profile, the screen shows "No Profiles".</p>
+<ul>
+<li>Tap a profile, or swipe it left or right, to apply it. A message with an Undo button stays for 10 seconds. Undo puts your previous settings back.</li>
+<li>Long press a profile to edit it.</li>
+<li>The menu button on a profile gives Edit, Rename and Delete. Delete asks you to confirm first, because it cannot be undone.</li>
+</ul>
+<p>The last settings you applied stay after a reboot. ACC starts by itself at boot, and AccA only makes sure the daemon is running. It also starts DJS and the status bar meter, if you use them. It does not re-apply a profile, unless a schedule uses "Execute on boot".</p>
+<p>"Custom settings" means the current settings match no saved profile. Change a setting while a profile is selected and AccA asks what to do. You can choose "Update profile" or "Keep profile, go custom".</p>
+<p>To create a profile:</p>
+<ol>
+<li>Tap the add button on the Profiles screen.</li>
+<li>The config editor (the screen where you edit ACC's settings) opens as "Profile creator", with ACC's default settings. Set your values and save.</li>
+<li>Enter a "Profile name" and tap Save. The name cannot contain \ / : * ? " &lt; &gt; |, and the same rule applies when you rename a profile.</li>
+</ol>
+<h3>Schedules</h3>
+<p>A schedule applies a profile at a time you set, or on boot. The Schedules list shows each one, for example "Boot job scheduled". Each schedule has an on/off switch and a menu with Edit and Delete.</p>
+<p>To create a schedule:</p>
+<ol>
+<li>Tap the add button on the Schedules screen. If DJS is off, AccA shows "DJS required" and offers "Open Settings", where the checkbox is called "Djs".</li>
+<li>In the "Create schedule" dialog, enter a schedule name.</li>
+<li>Pick a saved profile, or "New custom config" to make new settings.</li>
+<li>Choose a type: Recurrent, Run once or Run on boot.</li>
+<li>Pick a time. Recurrent and Run once also have an "Execute on boot" checkbox. Run on boot has no time.</li>
+<li>For "New custom config", the config editor opens as "Schedule creator". Set your values and save.</li>
+</ol>
+<p>The edit dialog offers "Keep current config", "Edit current config" or "New custom config".</p>
+<p>Schedules need the DJS add-on. If it is missing when you open the Schedules tab, AccA shows "DJS is Required" with an Install button.</p>
+<p>On KernelSU and APatch, DJS boot support is experimental. If a boot fails, DJS turns itself off so your phone can start.</p>
+<h3>Config editor</h3>
+<p>The ACC config editor holds all your charge settings. The menu offers Restore to default, Undo and Save.</p>
+<p>Restore to default loads ACC's own default settings into the editor. Nothing is saved until you tap Save. Each card also has a restore icon, which undoes your changes on that card since you opened the editor. See <a href="https://github.com/seyedehsanhadi/acc">ACC's README</a>.</p>
+<ul>
+<li>Charging power control: charge more gently by limiting voltage or current. Not every phone supports it. It is off only when both AccVoltControl and AccCurrentMax are turned off in Settings, under Experimental Tools.</li>
+<li>"Edit current and voltage limits" opens a dialog. It has "Custom charging voltage limit" (Max voltage, 3700 to 4300 mV) and "Custom charging current limit" (Max current, in mA).</li>
+<li>The current limit caps the charger input current. On a fast charger the battery can get more than the number you set.</li>
+<li>Prioritize battery idle mode: lets a supported phone draw power from the charger while charging is paused.</li>
+<li>Capacity Control: choose where charging stops and starts. Start with ACC's defaults: stop at 75%, start at 70%.</li>
+<li>It has labels such as "Shutdown (if not charging) at:" and "Resume charging at:".</li>
+<li>If the config holds voltage levels instead of percent, the pickers show millivolts (3001 to 5000 mV). A shutdown of 0 turns shutdown off. The cooldown percent picker is then disabled.</li>
+<li>It also holds the charging switch ACC uses. You can edit it or add one. A new switch gets a live test first, so "Add Charging Switch" needs the charger plugged in. AccA refuses with "Plug in the charger to add a switch" otherwise.</li>
+<li>You can also choose "Automatic (ACC picks a working switch each cycle)".</li>
+<li>Automatic often cannot stop charging on its own. If your limit is ignored, run Find my charging switch.</li>
+<li>Temperature Control: pause charging when the battery gets too hot.</li>
+<li>"Cooldown temp:" is 15 to 60 °C. It must be at least 3 °C below the max temperature. At or above it, the cooldown cycle starts.</li>
+<li>The max temperature must be between 20 and 60 °C.</li>
+<li>"Resume temp (°C):" is 15 to 60 °C. It must be below the max temperature, and at or below the cooldown temp.</li>
+<li>The shutdown temperature must be between 40 °C and 70 °C.</li>
+<li>Cool Down: ease heat and battery stress by pausing charging in short bursts, for example 50 seconds on and 10 off.</li>
+<li>"Start cooling down at %:" is on this card. Pick a battery level, or Off.</li>
+<li>Apply on Boot: writes values to control files at each boot and when the daemon starts. Leave it empty unless you need it.</li>
+<li>Each entry has the form <code>file::value::default</code>. Example: <code>/sys/kernel/fast_charge/force_fast_charge::1::0</code>.</li>
+<li>Add <code>--exit</code> at the end if you want the daemon to stop after it applies the settings. It is optional.</li>
+<li>The edit dialog has a "clear" button and the hint "Leave blank to disable". It warns that entries run as root, so paste only commands you trust.</li>
+<li>The info popup says: "It does NOT re-apply your charge limits, ACC does that automatically."</li>
+<li>Apply on Plug: keeps control files updated while the charger is connected. Useful for a custom max voltage or current on USB or wireless charging. Example: <code>wireless/voltage_max::9000000</code>. It has no <code>--exit</code>.</li>
+<li>Profile cards show these two as applyOnBoot and applyOnPlug. The editor rows show apply_on_boot and apply_on_plug. They are the same settings.</li>
+<li>Miscellaneous: has two toggles, "Reset battery stats on unplug" and "Reset battery stats on pause %".</li>
+</ul>
+<h3>Find my charging switch</h3>
+<p>Each phone model has different charging switches, and not all of them work well. Find my charging switch runs AMPS (Adaptive Multi-device Probe &amp; Selector) to test them for you.</p>
+<p>It briefly pauses ACC and tests each switch one by one. Then it restores everything. It only suggests a switch. Nothing is locked until you tap "Apply this switch" or "Apply &amp; Lock".</p>
+<p>For best results, use a battery level of 40 to 80%, a cool phone, a good charger and the screen on. You can cancel at any time, and charging is restored.</p>
+<ol>
+<li>Tap "Quick scan" (about 2 to 5 minutes) or "Deep scan" (tests every switch and lists all of them, about 5 to 15 minutes). A Quick scan starts at once. A Deep scan then asks you to pick "Standard" or "Highest accuracy", which also asks you to unplug the charger for a moment (about 10 to 20 minutes). Terminal equivalents: <code>acc -ss f --quick</code>, <code>acc -ss f --complete</code>, <code>acc -ss f --complete --unplug</code>.</li>
+<li>When it ends, tap "Apply this switch" to use the result.</li>
+</ol>
+<p>After a scan, the charging switch card in the config editor can offer "Change switch". In some states it also offers "Re-scan".</p>
+<p>You can open the finder from the Dashboard button, or from the charging switch card in the config editor. Its menu has "Copy log" and "Share log file".</p>
+<ul>
+<li>"Apply this switch" is on the finder screen. "Apply &amp; Lock" is on the config editor card.</li>
+<li>A verified result is pinned at once. An unverified result needs the charger plugged in, because AccA runs a live test first.</li>
+<li>A percent-cap result that is not proven asks you to re-run at a lower level, best between 40 and 80%.</li>
+<li>"See all N switches" lists every working switch. Pick one and Apply uses it.</li>
+<li>If nothing works, the finder shows "No reliable switch found". Try a stronger charger, or read the log. "Battery not ready" says why the scan did not start. If the saved result belongs to another device, run the finder again on this phone.</li>
+</ul>
+<h3>Logs and diagnostics</h3>
+<p>Tap the Logs icon in the toolbar. The screen is titled Diagnostics. You can Copy or Share the log, or Refresh it. "Capture charging (60s)" is in the overflow menu (three dots) of that screen. It records a minute of charging. Tap it again to stop early.</p>
+<p>"Report a problem" is the toolbar icon on the same screen. It starts a report. Pick one mode:</p>
+<ul>
+<li>Quick: pick this first. It covers almost everything, such as charging not stopping at your limit, a wrong level, or the app misbehaving. It gathers your charge settings and logs.</li>
+<li>Full: pick it only for a stubborn bug that a maintainer asks you to capture.</li>
+</ul>
+<p>Both read your charging setup, ACC's own logs, and this app. They also read filtered Android and kernel messages about charging, battery and power. Full also reads all device properties and every app's permission denials. When the report is ready, tap Share. Then pick your messaging app or email.</p>
+<h3>Quick settings tiles and widget</h3>
+<p>A tile is a button in your pull-down panel. A widget is a small panel on your home screen.</p>
+<p>The daemon tile is named "Accd manager" in the tile editor. It shows "Daemon running", "Daemon stopped" or "No Root". "No Root" means AccA has no root access. Grant it in your root manager. Tap the tile to start or stop the daemon. Stopping has no confirmation. If you remove the tile, AccA starts the daemon.</p>
+<p>The profile tile is named "Acc profile editor" in the tile editor. It shows "Profile: " followed by the current profile name, "Custom settings" if no saved profile is current, or "No Profiles" if you have none. Tap it to apply the next profile in the list. After the last one, it goes back to the first. If ACC does not accept the profile, the tile shows "An error has occurred" and the current profile does not change.</p>
+<p>The battery info widget shows battery details. Tapping it opens a pop-up with buttons such as "Select profile" and "Setting Widget". The daemon button there starts or stops the daemon with no confirmation. "Setting Widget" opens a dialog with three tabs: Main, Text and Background. These settings let you choose what it displays, such as charging status, current, temperature, voltage and profile, and its text size and colors.</p>
+<h3>Scripts</h3>
+<p>Scripts are your own saved shell scripts, which are short lists of commands your phone runs. The app ships 14 starter scripts, such as Daemon status, Battery Info, Enable charging and Disable charging. The screen shows "No Scripts" only if you delete them all. The add button (plus icon) opens "New script". It appears only when "Allow custom shell scripts" is on. Each script has a name, a description and the shell text.</p>
+<p>Swipe a script right to run it, or left to run it silently. Open a script's menu to use these actions:</p>
+<ul>
+<li>Run, or Run (Silent)</li>
+<li>Edit</li>
+<li>Copy</li>
+<li>Rename</li>
+<li>Move up or Move down</li>
+<li>Delete</li>
+</ul>
+<p>"Allow custom shell scripts" in Settings is off by default. While it is off, you can copy and rename existing scripts, and run the ones made only of acc commands. You cannot add new scripts or edit their commands.</p>
+<p>While the setting is off, a script is blocked if it has anything other than plain <code>acc</code> commands. AccA shows "Blocked: this script is more than a plain acc command".</p>
+<p>Turn the setting on only if you know what your script does. Scripts run as root, so they can change anything on your phone.</p>
+<p>A script with a typing error usually has a quotation mark that was opened but never closed. Edit the script and fix it.</p>
+<h3>Import and export</h3>
+<p>Import and Export are in the main menu. They act on the tab you have open, so on the Scripts tab they handle scripts. Use them to move profiles or scripts between phones or keep a copy.</p>
+<ul>
+<li>Export: select profiles. Then choose Share, Copy to clipboard or "Save as…".</li>
+<li>Select all and Deselect all are in the export menu.</li>
+<li>Import: choose "Load from AccA folder" for your saved exports.</li>
+<li>You can also choose "Load from Clipboard", or "Browse…" for a file from somewhere else.</li>
+<li>"Clear this list (nothing saved is deleted)" empties the import list only.</li>
+</ul>
+<h3>App settings</h3>
+<p>Settings and About are in the overflow menu (three dots) on the main screen. About shows the AccA, ACC daemon and API versions, with project links.</p>
+<p>The Settings screen has these options, among others:</p>
+<ul>
+<li>Battery percentage source: choose ACC (the level ACC reads from the kernel, the default) or System (follows Android's status bar).</li>
+<li>Theme</li>
+<li>Language</li>
+<li>Debugging Log: Disable, Output to the console, or Output to file and console. Restart the app after you change it.</li>
+<li>Update notifications: a notification when a newer ACC or AccA version is available, with the changelog.</li>
+<li>Include pre-releases: also notify about beta and release-candidate builds. It is on by default. Off keeps you on stable releases only.</li>
+<li>Djs: the checkbox that installs and turns on DJS for <a href="#schedules">Schedules</a>. Unticking it removes DJS.</li>
+<li>Check for updates: lists the latest AccA releases on GitHub (pre-releases only if that option is on). Tap one to open its APK download, or its release page if it has no APK, in your browser.</li>
+<li>"Show charging current in status bar": adds a live meter of the charging current to the status bar. "Meter style", "Status bar shows" and "Show battery temperature" change how it looks. The meter notification has a Stop button.</li>
+<li>Units of measure: tell AccA how to show current, voltage and temperature, and which units your phone reports. Change these only if the numbers look 1000 times too big or too small. On current ACC versions only the three Output unit rows can be changed. The Input rows are greyed out.</li>
+<li>Experimental Tools group:</li>
+<li>AccCurrentMax and AccVoltControl: let AccA send the current and voltage limit commands. Turn them off if those commands freeze or restart your device, as on some MediaTek phones.</li>
+<li>State refresh interval: how often the daemon republishes the data the app shows. It is the same as <code>acca -s ui_refresh=N</code>.</li>
+<li>"Fast-charge guard" and "Fast-charge headroom preset": ACC's fast-charge options, the same as <code>acc --fcguard</code> and <code>acc --cdthr-preset</code>. The headroom preset appears only on phones that have the OPPO/OnePlus charger cool-down node. See ACC's README.</li>
+<li>"Allow custom shell scripts": see <a href="#scripts">Scripts</a>.</li>
+</ul>
+<p>On Android 13 and newer, AccA asks once for the notification permission when update notifications are on, and again if you turn them back on in Settings. If you deny it, Android shows no update notifications. An update notification has an "Update AccA" button when a newer AccA exists and an "Update ACC" button when a newer ACC exists. AccA also asks for this permission when you turn on the status bar meter.</p>
+<p>ACC is a module you flash yourself, and AccA never installs or overrides it. Tap "ACC module" in Settings to check for a newer ACC version. AccA updates itself separately.</p>
+<h2>Advanced (most users never need this)</h2>
+<h3>Blocked settings</h3>
+<p>This is a list of charge settings that are never written. A setting lands here when it crashed a scan, or when ACC blocked it. Each entry shows its path. Entries from a crashed scan also show the value that was being written. Reading or changing the list needs root.</p>
+<ul>
+<li>Tap an entry to select it. Then tap "Unblock selected" to remove the selected entries. Only entries from a crashed scan have an edit button.</li>
+<li>"Block a setting" adds one. Pick it from the settings found on your phone, or type a path.</li>
+<li>Use it only if you already know a setting is unsafe on your phone.</li>
+<li>"Unblock selected", "Select all / none" and "Clear all" are in the menu.</li>
+<li>Typing a path is advanced. A path is the file location of a phone setting. Example: /sys/class/power_supply/battery/input_suspend</li>
+</ul>
+<p>Take care when unblocking. Anything that crashed your phone before can crash it again.</p>
+<h2>Troubleshooting</h2>
+<table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dashboard says "ACC Daemon is Not Running"</td>
+<td><a href="#the-daemon-is-not-running">Start the daemon</a></td>
+</tr>
+<tr>
+<td>"Could not apply", or a setting does not stick</td>
+<td><a href="#settings-are-not-applying">Check the daemon</a></td>
+</tr>
+<tr>
+<td>Charging goes past your limit</td>
+<td><a href="#charging-does-not-stop-at-your-limit">Find my charging switch</a></td>
+</tr>
+<tr>
+<td>Battery does not charge at all</td>
+<td><a href="#battery-not-charging-at-all">Replug, then test switches</a></td>
+</tr>
+<tr>
+<td>"ACC module not found"</td>
+<td><a href="#acc-module-not-found">Flash ACC</a></td>
+</tr>
+<tr>
+<td>"No Root"</td>
+<td><a href="#root-access-required-or-no-root">Grant root</a></td>
+</tr>
+<tr>
+<td>Schedule does not run</td>
+<td><a href="#schedules-do-not-run">Check DJS</a></td>
+</tr>
+</tbody>
+</table>
+<h3>Startup dialogs</h3>
+<ul>
+<li>"AccA could not start": ACC was found, but AccA could not load its controls. Tap "Retry". If it keeps happening, report it at github.com/seyedehsanhadi/AccA/issues/.</li>
+<li>"Failed to Parse ACC Config": AccA could not read ACC's config. "Load Default" tries the default configuration, and the dialog warns that AccA will not be functional with it. If the error stays, tap "Share" and send the text with your ACC and AccA versions (3-dot menu, About).</li>
+</ul>
+<h3>The daemon is not running</h3>
+<p>The Dashboard shows "ACC Daemon is Not Running". Use the button on that card to start it. If AccA shows "ACC daemon not responding", reboot, or reinstall ACC, then retry.</p>
+<h3>Settings are not applying</h3>
+<p>Check that the daemon is running. If a switch in Settings cannot be applied, AccA shows "Could not apply. Is the ACC daemon running?" If ACC adjusts a temperature or capacity value you set, AccA may show the message ACC gives for it.</p>
+<h3>Charging does not stop at your limit</h3>
+<p>Run Find my charging switch to pick a switch that works on your phone. If charging still does not stop, send a report. Open Logs, tap "Report a problem" and choose Quick. Then tap Share and send the file to us.</p>
+<h3>Battery not charging at all</h3>
+<ol>
+<li>Unplug the charger and plug it in again.</li>
+<li>Run Find my charging switch.</li>
+<li>If it still does not charge, tap "Report a problem" in Logs and choose Quick. Then tap Share.</li>
+</ol>
+<h3>"ACC module not found"</h3>
+<p>ACC is not installed. Download the ACC release from the same maintainer as AccA from the <a href="https://github.com/seyedehsanhadi/acc/releases">ACC releases page</a>. Flash it in Magisk, KernelSU or APatch. Then return to AccA and tap "Retry". The "Get ACC" button opens the ACC releases page.</p>
+<h3>"Root access required" or "No Root"</h3>
+<p>AccA needs root to control charging. Grant it in Magisk, KernelSU or APatch, then tap "Retry". If you denied it by mistake, clear AccA's denial in your root manager's app list. Then tap "Retry".</p>
+<h3>Schedules do not run</h3>
+<ul>
+<li>Schedules need DJS. Make sure it is enabled in Settings. See <a href="#schedules">Schedules</a>.</li>
+<li>Check that the daemon is running.</li>
+</ul>
+<h2>Links</h2>
+<ul>
+<li>Download AccA: <a href="https://github.com/seyedehsanhadi/AccA/releases">AccA releases</a></li>
+<li>AccA source: https://github.com/seyedehsanhadi/AccA</li>
+<li><a href="https://t.me/+hU1oF-BCf5hmM2Rk">Telegram group</a></li>
+<li>Translations: <a href="https://crowdin.com/project/advanced-charging-controller/">CrowdIn</a></li>
+</ul>
+<h2>License</h2>
+<p>Copyright 2019-2021, <a href="https://github.com/MatteCarra/">MatteCarra</a>, <a href="https://github.com/Squabbi/">Squabbi</a>, <a href="https://github.com/VR-25/">VR25</a> (original projects)
+Copyright 2026, <a href="https://github.com/seyedehsanhadi/">Seyed Ehsan Hadi</a> (AccA fork changes and AMPS)</p>
 <p>The bundled CircleProgressBar is Copyright 2015-2019 dinuscxj, licensed under Apache 2.0. Its license text is included in <code>app/src/main/assets/Apache-2.0.txt</code> and in the APK.</p>
 <p>This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -42,9 +326,5 @@ MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 GNU General Public License for more details.</p>
 <p>You should have received a copy of the GNU General Public License
 along with this program. If not, see <a href="https://www.gnu.org/licenses/">https://www.gnu.org/licenses/</a>.</p>
-<hr>
-<h2 id="localization">LOCALIZATION</h2>
-<p>Help us with translations at <a href="https://crowdin.com/project/advanced-charging-controller/">CrowdIn</a>!</p>
-
-    </body>
-    </html>
+</body>
+</html>
